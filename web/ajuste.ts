@@ -7,7 +7,7 @@ export type Toma = { marcas: Marcas; perfil: boolean };
 export const FRENTE = ["pelo", "c1L", "c2L", "c3L", "c1R", "c2R", "c3R", "oiL", "oeL", "osL", "obL", "oiR", "oeR", "osR", "obR", "pupilaL", "pupilaR", "puenteL", "puenteR", "punta", "alaL", "alaR", "base", "ls", "cupL", "cupR", "boca", "comL", "comR", "li", "menton", "b1L", "b2L", "b3L", "b4L", "b5L", "b6L", "b1R", "b2R", "b3R", "b4R", "b5R", "b6R"];
 export const PERFIL = ["frente", "glabela", "nasion", "puentem", "punta", "base", "ls", "boca", "li", "surco", "mentonf", "bajo", "garganta", "oeL", "gon", "oido"];
 export const TRAZOS: [boolean, string[]][] = [[false, ["b1L", "b2L", "b3L", "b4L", "b5L", "b6L", "menton", "b6R", "b5R", "b4R", "b3R", "b2R", "b1R"]], [false, ["c1L", "c2L", "c3L"]], [false, ["c1R", "c2R", "c3R"]], [false, ["oiL", "osL", "oeL", "obL", "oiL"]], [false, ["oiR", "osR", "oeR", "obR", "oiR"]], [false, ["puenteL", "alaL", "base", "alaR", "puenteR"]], [false, ["comR", "cupR", "ls", "cupL", "comL", "li", "comR"]], [false, ["comR", "boca", "comL"]], [true, ["frente", "glabela", "nasion", "puentem", "punta", "base", "ls", "boca", "li", "surco", "mentonf", "bajo", "garganta"]], [true, ["bajo", "gon", "oido"]]];
-const PESO: Record<string, number> = { pelo: 0.4, punta: 1, menton: 1.2, frente: 0.5, garganta: 0.3, gon: 0.5, oido: 0.5, bajo: 0.7 };
+const PESO: Record<string, number> = { pelo: 0.15, punta: 1, menton: 1.2, frente: 0.5, garganta: 0.3, gon: 0.5, oido: 0.5, bajo: 0.7 };
 const peso = (n: string) => PESO[n] ?? (/^(o|pup)/.test(n) ? 1.7 : /^(ala|com|ls|li|cup|boca|base)/.test(n) ? 1.4 : /^b\d/.test(n) ? 0.8 : 1);
 /** Lo que una foto no dice, o lo que no es de la cara. */
 const FUERA = /^(a_|g_|cabeza|craneo|oreja|madurez|hoyuelos|surco_nasal|menton_partido|doble_parpado|pliegue|ojera|epicanto|parpado|cuello|hombros|torso|busto|cintura|cadera|gluteos|brazos|manos|piernas|muslos|pantorrillas|pies|ceja_grosor|comisura_fondo|fosa_tamano)/;
@@ -50,7 +50,7 @@ export function calza(m: Modelo, idx: Record<string, number>, tomas: Toma[], par
 			const d = resuelve(A, b, 6); for (let i = 0; i < 6; i++) c[i] += d[i]; c[0] = Math.max(-0.5, Math.min(0.5, c[0])); c[1] = Math.max(-0.45, Math.min(0.45, c[1]));
 		}
 	};
-	const LAM = 1.5; let error = 0;
+	const LAM = 0.9; let error = 0;
 	for (let v = 0; v < 12; v++) {
 		obs.forEach((o, i) => ajustaCam(o, cams[i]));
 		const A = new Float64Array(n * n), b = new Float64Array(n); error = 0; let nn = 0;
