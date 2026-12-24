@@ -17,6 +17,12 @@
 .nw-quita button::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: var(--acento); }
 .nw-quita button[aria-pressed="false"] { color: var(--tenue); }
 .nw-quita button[aria-pressed="false"]::before { background: none; box-shadow: inset 0 0 0 1.5px var(--tenue); }
+.nw-vista .nw-encima { pointer-events: none; }
+.nw-encima[hidden] { display: none !important; }
+.nw .nw-num, .nw-cm input { width: 62px; height: 32px; box-sizing: border-box; padding: 0 6px; font: inherit; font-size: 16px; text-align: right; font-variant-numeric: tabular-nums; color: var(--tinta); background: none; border: 1px solid var(--linea); border-radius: 5px; }
+.nw-cm { align-items: center; min-height: 40px; padding-top: 4px; }
+.nw-cm input { width: 78px; }
+.nw-nota { margin: 12px 0 4px; font-size: 14px; line-height: 1.4; color: var(--tenue); }
 .nw-aviso { position: absolute; left: 0; right: 0; bottom: 52px; margin: 0; text-align: center; font-size: 14px; pointer-events: none; }
 .nw-panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; background: var(--panel); }
 .nw-panel nav { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--linea); padding: 0 max(8px, env(safe-area-inset-left)); }

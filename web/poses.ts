@@ -4,7 +4,9 @@ export type Mat = Float32Array;
 const PADRE = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 0, 10, 11, 12, 3, 14, 15, 16, 0, 18, 19, 20];
 export const NOMBRES = ["pelvis", "lumbar", "torax", "pecho", "cuello", "cabeza", ...["R", "L"].flatMap((s) => ["clav", "brazo", "ante", "mano", "muslo", "pierna", "pie", "dedos"].map((x) => x + s))];
 const ID: Record<string, number> = Object.fromEntries(NOMBRES.map((n, i) => [n, i]));
-type Pose = Record<string, [number, number, number]>;
+/** `raiz` corre la cadera, en metros. */
+export type Pose = Record<string, [number, number, number]>;
+export type Postura = { id: string; pose: Pose; mueve?: (t: number, p: Pose) => void; firme?: boolean };
 /** Espalda arqueada, pecho arriba, hombros atrás y abajo, mentón en alto. */
 const ERGUIDA: Pose = { pelvis: [6, 0, 0], lumbar: [-6, 0, 0], torax: [-6, 0, 0], pecho: [-3, 0, 0], cuello: [7, 0, 0], cabeza: [-2, 0, 0], clavL: [0, 5, 10], clavR: [0, -5, -10] };
 const QUIETA: Pose = { pelvis: [0, 3, 3], lumbar: [-1, -3, -1], torax: [-1, -3, -1], pecho: [0, 0, -1], cuello: [2, 1.5, 0], cabeza: [0, 1.5, 0], brazoL: [2, 13, 0], brazoR: [2, -13, 0], anteL: [-7, 0, 0], anteR: [-7, 0, 0], muslosR: [0, 0, 0], musloR: [0, -4, 0], musloL: [-7, -5, 9], piernaL: [11, 2, 0], pieL: [-4, 0, 3] };
@@ -58,28 +60,42 @@ function mete(m: Modelo, lado: number, H: Float32Array): number {
 	return peor;
 }
 
-/** Escribe 22 matrices de 3×4 (por filas) en `sal`. Va suavemente hacia la pose pedida. */
-export function arma(m: Modelo, i: number, t: number, dt: number, sal: Float32Array) {
+/** Hasta dónde gira cada articulación del lado derecho, en grados: [x, y, z]. El izquierdo es su espejo. */
+const TOPES: Record<string, [number, number][]> = { pelvis: [[-60, 60], [-40, 40], [-180, 180]], lumbar: [[-25, 35], [-20, 20], [-20, 20]], torax: [[-25, 35], [-20, 20], [-22, 22]], pecho: [[-20, 30], [-18, 18], [-22, 22]], cuello: [[-35, 40], [-28, 28], [-40, 40]], cabeza: [[-35, 35], [-25, 25], [-45, 45]], clav: [[-12, 12], [-12, 28], [-22, 22]], brazo: [[-175, 65], [-60, 150], [-90, 90]], ante: [[-150, 70], [-25, 150], [-90, 90]], mano: [[-75, 75], [-60, 60], [-80, 80]], muslo: [[-130, 45], [-30, 70], [-50, 50]], pierna: [[0, 150], [-6, 6], [-15, 15]], pie: [[-50, 45], [-30, 30], [-45, 45]], dedos: [[-40, 40], [0, 0], [0, 0]] };
+const TOPE_H = NOMBRES.map((n): [number, number][] => { const l = n.slice(-1), t = TOPES[n] ?? TOPES[n.slice(0, -1)]; return l === "L" && !TOPES[n] ? [t[0], [-t[1][1], -t[1][0]], [-t[2][1], -t[2][0]]] : t; });
+export function limita(a: Float32Array) { for (let h = 0; h < HUESOS; h++) for (let e = 0; e < 3; e++) a[h * 3 + e] = Math.max(TOPE_H[h][e][0], Math.min(TOPE_H[h][e][1], a[h * 3 + e])); }
+export const topeDe = (h: number, e: number) => TOPE_H[h][e];
+/** De una matriz de giro (por filas) a los tres ángulos en grados. */
+export const separa = (r: number[]): [number, number, number] => { const g = 180 / Math.PI; return [Math.atan2(r[7], r[8]) * g, Math.asin(Math.max(-1, Math.min(1, -r[6]))) * g, Math.atan2(r[3], r[0]) * g]; };
+/** Lee una pose que viene de afuera. */
+export function limpiaPose(d: unknown): Pose | null { if (!d || typeof d !== "object") return null; const r: Pose = {}, a = new Float32Array(HUESOS * 3); for (const [n, v] of Object.entries(d as Record<string, unknown>)) { if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => Number.isFinite(x))) continue; if (n === "raiz") r.raiz = [0, 1, 2].map((e) => Math.max(-0.5, Math.min(0.5, v[e]))) as [number, number, number]; else if (n in ID) a.set(v as number[], ID[n] * 3); } limita(a); NOMBRES.forEach((n, h) => { if (a[h * 3] || a[h * 3 + 1] || a[h * 3 + 2]) r[n] = [0, 1, 2].map((e) => Math.round(a[h * 3 + e] * 10) / 10) as [number, number, number]; }); return Object.keys(r).length ? r : null; }
+/** Los ángulos que se ven en este momento. */
+export const ahora = () => actual.slice();
+/** Matrices de todos los huesos para estos ángulos, sin apoyar en el piso. */
+export function cadena(m: Modelo, ang: Float32Array, sal: Float32Array, conAbre = false) {
 	const piv = m.piv;
-	const P = POSES[i], p: Pose = { ...P.pose };
+	for (let h = 0; h < HUESOS; h++) {
+		const r = giro([ang[h * 3], ang[h * 3 + 1] + (!conAbre ? 0 : h === 7 ? abre[0] : h === 15 ? -abre[1] : h === 9 ? -abre[0] * 0.85 : h === 17 ? abre[1] * 0.85 : 0), ang[h * 3 + 2]]), x = piv[h * 3], y = piv[h * 3 + 1], z = piv[h * 3 + 2], n = [r[0], r[1], r[2], x - r[0] * x - r[1] * y - r[2] * z, r[3], r[4], r[5], y - r[3] * x - r[4] * y - r[5] * z, r[6], r[7], r[8], z - r[6] * x - r[7] * y - r[8] * z], g = PADRE[h];
+		if (g < 0) sal.set(n, 0);
+		else for (let f = 0; f < 3; f++) for (let c = 0; c < 4; c++) sal[h * 12 + f * 4 + c] = sal[g * 12 + f * 4] * n[c] + sal[g * 12 + f * 4 + 1] * n[4 + c] + sal[g * 12 + f * 4 + 2] * n[8 + c] + (c === 3 ? sal[g * 12 + f * 4 + 3] : 0);
+	}
+}
+const corrida = [0, 0, 0];
+/** Escribe 22 matrices de 3×4 (por filas) en `sal`. Va suavemente hacia la pose pedida. */
+export function arma(m: Modelo, P: Postura, t: number, dt: number, sal: Float32Array, rapido = false) {
+	const piv = m.piv, p: Pose = { ...P.pose };
 	P.mueve?.(t, p);
-	const res = Math.sin(t * 1.35), k = 1 - Math.exp(-dt * (P.id === "camina" ? 14 : 7));
+	const res = P.firme ? 0 : Math.sin(t * 1.35), k = 1 - Math.exp(-dt * (rapido ? 30 : P.id === "camina" ? 14 : 7));
 	for (let h = 0; h < HUESOS; h++) { const a = p[NOMBRES[h]] ?? [0, 0, 0]; for (let e = 0; e < 3; e++) actual[h * 3 + e] += (a[e] + (e === 0 && h === ID.torax ? 0.6 * res : 0) - actual[h * 3 + e]) * k; }
-	const pon = () => {
-		for (let h = 0; h < HUESOS; h++) {
-			const r = giro([actual[h * 3], actual[h * 3 + 1] + (h === 7 ? abre[0] : h === 15 ? -abre[1] : h === 9 ? -abre[0] * 0.85 : h === 17 ? abre[1] * 0.85 : 0), actual[h * 3 + 2]]), q = [piv[h * 3], piv[h * 3 + 1], piv[h * 3 + 2]], l = [0, 1, 2].map((f) => q[f] - r[f * 3] * q[0] - r[f * 3 + 1] * q[1] - r[f * 3 + 2] * q[2]);
-			const n = [r[0], r[1], r[2], l[0], r[3], r[4], r[5], l[1], r[6], r[7], r[8], l[2]], g = PADRE[h];
-			if (g < 0) sal.set(n, 0);
-			else for (let f = 0; f < 3; f++) for (let c = 0; c < 4; c++) sal[h * 12 + f * 4 + c] = sal[g * 12 + f * 4] * n[c] + sal[g * 12 + f * 4 + 1] * n[4 + c] + sal[g * 12 + f * 4 + 2] * n[8 + c] + (c === 3 ? sal[g * 12 + f * 4 + 3] : 0);
-		}
-	};
+	for (let e = 0; e < 2; e++) corrida[e] += ((p.raiz?.[e] ?? 0) - corrida[e]) * k;
+	const pon = () => cadena(m, actual, sal, true);
 	abre[0] = Math.max(0, abre[0] - dt * 14); abre[1] = Math.max(0, abre[1] - dt * 14);
 	for (let v = 0; v < 4; v++) { pon(); const a = mete(m, 0, sal), b = mete(m, 1, sal); if (a < 0.004 && b < 0.004) break; abre[0] = Math.min(75, abre[0] + a * 52); abre[1] = Math.min(75, abre[1] + b * 52); if (v === 3) pon(); }
 	// el pie más bajo toca el piso
 	let baja = 9;
 	for (const h of [13, 21]) baja = Math.min(baja, sal[h * 12 + 8] * piv[h * 3] + sal[h * 12 + 9] * piv[h * 3 + 1] + sal[h * 12 + 10] * piv[h * 3 + 2] + sal[h * 12 + 11] - piv[h * 3 + 2]);
 	for (const h of [12, 20]) baja = Math.min(baja, sal[h * 12 + 8] * piv[h * 3] + sal[h * 12 + 9] * piv[h * 3 + 1] + sal[h * 12 + 10] * piv[h * 3 + 2] + sal[h * 12 + 11] - piv[h * 3 + 2]);
-	for (let h = 0; h < HUESOS; h++) sal[h * 12 + 11] -= baja;
+	for (let h = 0; h < HUESOS; h++) { sal[h * 12 + 11] -= baja; sal[h * 12 + 3] += corrida[0]; sal[h * 12 + 7] += corrida[1]; }
 }
 /** Líneas del esqueleto ya puesto en la pose. */
 export function lineas(piv: Float32Array, m: Float32Array): Float32Array {
