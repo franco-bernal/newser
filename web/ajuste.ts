@@ -9,19 +9,14 @@ export const PERFIL = ["frente", "glabela", "nasion", "puentem", "punta", "base"
 export const TRAZOS: [boolean, string[]][] = [[false, ["b1L", "b2L", "b3L", "b4L", "b5L", "b6L", "menton", "b6R", "b5R", "b4R", "b3R", "b2R", "b1R"]], [false, ["c1L", "c2L", "c3L"]], [false, ["c1R", "c2R", "c3R"]], [false, ["oiL", "osL", "oeL", "obL", "oiL"]], [false, ["oiR", "osR", "oeR", "obR", "oiR"]], [false, ["puenteL", "alaL", "base", "alaR", "puenteR"]], [false, ["comR", "cupR", "ls", "cupL", "comL", "li", "comR"]], [false, ["comR", "boca", "comL"]], [true, ["frente", "glabela", "nasion", "puentem", "punta", "base", "ls", "boca", "li", "surco", "mentonf", "bajo", "garganta"]], [true, ["bajo", "gon", "oido"]]];
 const PESO: Record<string, number> = { pelo: 0.15, punta: 1, menton: 1.2, frente: 0.5, garganta: 0.3, gon: 0.5, oido: 0.5, bajo: 0.7 };
 const peso = (n: string) => PESO[n] ?? (/^(o|pup)/.test(n) ? 1.7 : /^(ala|com|ls|li|cup|boca|base)/.test(n) ? 1.4 : /^b\d/.test(n) ? 0.8 : 1);
-/** Lo que una foto no dice, o lo que no es de la cara. */
-const FUERA = /^(a_|g_|cabeza|craneo|oreja|madurez|hoyuelos|surco_nasal|menton_partido|doble_parpado|pliegue|ojera|epicanto|parpado|cuello|hombros|torso|busto|cintura|cadera|gluteos|brazos|manos|piernas|muslos|pantorrillas|pies|ceja_grosor|comisura_fondo|fosa_tamano)/;
-const D = 0.9; // la cámara, a unos 90 cm
-
+/** Barras que una foto de frente puede decir, y cuánto puede moverse cada una desde la partida (1 = 100). El resto no se toca. */
+const LIBRES: Record<string, number> = { cara_ancho: 1.8, cara_largo: 1.8, mandibula: 1.6, menton_ancho: 1.3, menton_largo: 1.2, pomulo_ancho: 0.8, mejilla_lado: 0.8, sienes: 0.8, frente_alto: 0.8, ojo_tamano: 1.1, ojo_largo: 0.9, ojo_apertura: 0.8, ojo_inclinacion: 1.4, ojo_separacion: 1.5, ojo_altura: 1.0, ceja_altura: 1.6, ceja_inclinacion: 1.4, ceja_arco: 1.2, ceja_separacion: 1.2, ceja_largo: 1.0, nariz_ancho: 1.6, nariz_puente_ancho: 0.6, nariz_largo: 1.4, nariz_altura: 0.8, boca_ancho: 1.7, boca_altura: 1.2, labio_sup: 1.4, labio_inf: 1.4, comisuras: 0.9, cupido: 0.7, cupido_ancho: 0.7 };
+/** Las que solo se ven de perfil. */
+const HONDO: Record<string, number> = { nariz_saliente: 1.8, nariz_puente: 1.4, nariz_punta: 1.4, giba_alta: 1.0, giba_baja: 1.0, menton_adelante: 1.8, frente: 1.2, frente_plana: 1.0, ceja_hueso: 1.0, boca_adelante: 1.4, menton_surco: 0.8, papada: 1.0, saliente: 1.0, entrecejo: 0.7 };
 const desplaza = (b: Barra, i: number): [number, number, number] => {
 	const t = b.tramos; let q = 0;
 	for (let k = 0; k < t.length; k += 2) { if (i < t[k]) break; if (i < t[k] + t[k + 1]) { const o = (q + i - t[k]) * 3; return [b.datos[o] * b.escala, b.datos[o + 1] * b.escala, b.datos[o + 2] * b.escala]; } q += t[k + 1]; }
 	return [0, 0, 0];
-};
-type Cam = number[]; // giro, cabeceo, ladeo, ln escala, tx, ty
-const mira = (p: number[], c: Cam, lado: number): P2 => {
-	const g = c[0] + lado * (Math.PI / 2), cg = Math.cos(g), sg = Math.sin(g), x = p[0] * cg - p[1] * sg, y0 = p[0] * sg + p[1] * cg, cp = Math.cos(c[1]), sp = Math.sin(c[1]), y = y0 * cp - p[2] * sp, z = y0 * sp + p[2] * cp, f = Math.exp(c[3]) / (1 + y / D), cr = Math.cos(c[2]), sr = Math.sin(c[2]), u = x * f, v = z * f;
-	return [c[4] + u * cr + v * sr, c[5] - (v * cr - u * sr)];
 };
 /** Resuelve A·x = b (A simétrica y positiva). */
 function resuelve(A: Float64Array, b: Float64Array, n: number): Float64Array {
@@ -33,34 +28,55 @@ function resuelve(A: Float64Array, b: Float64Array, n: number): Float64Array {
 }
 export const lugar = (m: Modelo, i: number, v: Record<string, number>): number[] => { const p = [m.base[i * 3], m.base[i * 3 + 1], m.base[i * 3 + 2]]; for (const [n, k] of Object.entries(v)) { const b = m.barras.get(n); if (b && k) { const d = desplaza(b, i); p[0] += d[0] * k; p[1] += d[1] * k; p[2] += d[2] * k; } } return p; };
 
-/** `parte`: valores de los que se sale (de -1 a 1 = -100 a 100). Devuelve los nuevos y el error medio en milímetros. */
-export function calza(m: Modelo, idx: Record<string, number>, tomas: Toma[], parte: Record<string, number>, piso: Record<string, number>, techo: Record<string, number>): { valores: Record<string, number>; error: number; camaras: Cam[] } {
-	const nom = [...m.barras.keys()].filter((n) => !FUERA.test(n)), n = nom.length, x0 = nom.map((k) => parte[k] ?? 0), x = x0.slice(), fijo: Record<string, number> = {};
-	for (const [k, v] of Object.entries(parte)) if (!nom.includes(k)) fijo[k] = v;
-	const centro = [0, -0.05, lugar(m, idx.nasion, fijo)[2] - 0.02];
-	const obs = tomas.map((t) => { const lado = t.perfil ? (t.marcas.punta[0] < t.marcas.oido[0] ? -1 : 1) : 0; return { lado, p: Object.entries(t.marcas).filter(([k]) => k in idx).map(([k, q]) => { const s = t.perfil && lado > 0 ? -1 : 1, b = lugar(m, idx[k], fijo); return { q, w: peso(k), b: [(b[0] - centro[0]) * s, b[1] - centro[1], b[2] - centro[2]], j: nom.map((e) => { const d = desplaza(m.barras.get(e)!, idx[k]); return [d[0] * s, d[1], d[2]]; }) }; }) }; });
-	const en = (o: (typeof obs)[0]["p"][0], v: number[]) => { const r = o.b.slice(); for (let k = 0; k < n; k++) if (v[k]) { r[0] += o.j[k][0] * v[k]; r[1] += o.j[k][1] * v[k]; r[2] += o.j[k][2] * v[k]; } return r; };
-	const cams: Cam[] = obs.map((o) => { const P = o.p.map((q) => mira(en(q, x), [0, 0, 0, 0, 0, 0], o.lado)), mx = (a: number[]) => a.reduce((s, y) => s + y, 0) / a.length, ax = mx(P.map((q) => q[0])), ay = mx(P.map((q) => q[1])), bx = mx(o.p.map((q) => q.q[0])), by = mx(o.p.map((q) => q.q[1])), s = Math.sqrt(o.p.reduce((a, q) => a + (q.q[0] - bx) ** 2 + (q.q[1] - by) ** 2, 0) / P.reduce((a, q) => a + (q[0] - ax) ** 2 + (q[1] - ay) ** 2, 0)); return [0, 0, 0, Math.log(s), bx - ax * s, by - ay * s]; });
-	const ajustaCam = (o: (typeof obs)[0], c: Cam) => {
-		for (let it = 0; it < 6; it++) {
-			const A = new Float64Array(36), b = new Float64Array(6), s = Math.exp(c[3]) / 1000, h = [1e-4, 1e-4, 1e-4, 1e-4, 0.1, 0.1];
-			for (const q of o.p) { const X = en(q, x), u = mira(X, c, o.lado), J = h.map((e, k) => { const d = c.slice(); d[k] += e; const y = mira(X, d, o.lado); return [(y[0] - u[0]) / e / s, (y[1] - u[1]) / e / s]; }); for (let e = 0; e < 2; e++) { const r = (q.q[e] - u[e]) / s; for (let i = 0; i < 6; i++) { b[i] += q.w * J[i][e] * r; for (let k = 0; k < 6; k++) A[i * 6 + k] += q.w * J[i][e] * J[k][e]; } } }
-			// casi de frente (o casi de perfil): girar mucho cuesta
-			for (const [i, w] of [[0, 900], [1, 900]]) { A[i * 7] += w; b[i] -= w * c[i]; } for (let i = 0; i < 6; i++) A[i * 7] *= 1.0001;
-			const d = resuelve(A, b, 6); for (let i = 0; i < 6; i++) c[i] += d[i]; c[0] = Math.max(-0.5, Math.min(0.5, c[0])); c[1] = Math.max(-0.45, Math.min(0.45, c[1]));
-		}
-	};
-	const LAM = 0.9; let error = 0;
-	for (let v = 0; v < 12; v++) {
-		obs.forEach((o, i) => ajustaCam(o, cams[i]));
-		const A = new Float64Array(n * n), b = new Float64Array(n); error = 0; let nn = 0;
-		obs.forEach((o, i) => { const c = cams[i], s = Math.exp(c[3]) / 1000; for (const q of o.p) { const X = en(q, x), u = mira(X, c, o.lado), G = [0, 1, 2].map((e) => { const Y = X.slice(); Y[e] += 1e-4; const y = mira(Y, c, o.lado); return [(y[0] - u[0]) / 1e-4 / s, (y[1] - u[1]) / 1e-4 / s]; }); for (let e = 0; e < 2; e++) { const r = (q.q[e] - u[e]) / s, J = q.j.map((d) => d[0] * G[0][e] + d[1] * G[1][e] + d[2] * G[2][e]); error += r * r; nn++; for (let a = 0; a < n; a++) { if (!J[a]) continue; b[a] += q.w * J[a] * r; for (let k = 0; k <= a; k++) A[a * n + k] += q.w * J[a] * J[k]; } } } });
-		error = Math.sqrt(error / nn);
-		for (let a = 0; a < n; a++) { for (let k = 0; k < a; k++) A[k * n + a] = A[a * n + k]; const l = LAM * (/^(cara_|mandibula|ojo_(sep|alt|tam|largo|incl)|nariz_(largo|ancho|altura)|boca_(ancho|altura)|ceja_(altura|incl))/.test(nom[a]) ? 0.25 : /^(menton_(punta|tamano|surco|largo)|mand_|mejilla_|hund|labio_(sup|inf)_|cupido|filtrum|giba|punta_|fosa|tabique|comisura|mordida|boca_menton|rasgos|inclina|saliente)/.test(nom[a]) ? 3.5 : 1); A[a * n + a] += l; b[a] -= l * (x[a] - x0[a]); }
-		const d = resuelve(A, b, n); let mov = 0; for (let a = 0; a < n; a++) { const y = Math.max(Math.max(-3.5, piso[nom[a]] / 100), Math.min(Math.min(3.5, techo[nom[a]] / 100), x[a] + d[a] * 0.9)); mov = Math.max(mov, Math.abs(y - x[a])); x[a] = y; }
-		if (mov < 0.004) break;
+/** Pone derechos los puntos de frente, en distancias entre ojos, y promedia los dos lados: así un giro leve de la cabeza no deforma. */
+export function endereza(q: Marcas): Marcas {
+	const a = q.pupilaR, b = q.pupilaL, d = Math.hypot(b[0] - a[0], b[1] - a[1]), c = (b[0] - a[0]) / d, s = (b[1] - a[1]) / d, cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, r: Marcas = {}, t: Marcas = {};
+	for (const [n, p] of Object.entries(q)) { const x = (p[0] - cx) / d, y = (p[1] - cy) / d; r[n] = [x * c + y * s, y * c - x * s]; }
+	// el eje de la cara: de los ojos al mentón
+	const eje = r.menton[0] / r.menton[1]; for (const n in r) r[n] = [r[n][0] - r[n][1] * eje, r[n][1]];
+	for (const [n, p] of Object.entries(r)) { const l = n.slice(-1), o = l === "L" ? r[`${n.slice(0, -1)}R`] : l === "R" ? r[`${n.slice(0, -1)}L`] : null; t[n] = o ? [(p[0] - o[0]) / 2, (p[1] + o[1]) / 2] : [0, p[1]]; }
+	return t;
+}
+/** Cuántos triángulos de la cara quedarían dados vuelta con estos valores. */
+function dobles(m: Modelo, v: Record<string, number>, ref: Float32Array): number {
+	const p = m.base.slice(), n = m.cabeza; for (const [k, x] of Object.entries(v)) { const b = m.barras.get(k); if (!b || !x) continue; const e = b.escala * x; let q = 0; for (let i = 0; i < b.tramos.length; i += 2) { let o = b.tramos[i] * 3; const f = o + b.tramos[i + 1] * 3; while (o < f) p[o++] += b.datos[q++] * e; } }
+	let mal = 0; const X = m.indices; for (let t = 0; t < n; t += 3) { const a = X[t] * 3, b = X[t + 1] * 3, c = X[t + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], q = X[t] * 3; if ((uy * vz - uz * vy) * ref[q] + (uz * vx - ux * vz) * ref[q + 1] + (ux * vy - uy * vx) * ref[q + 2] < 0) mal++; }
+	return mal;
+}
+/** `parte`: la cara de la que se sale (1 = 100). `media`: la cara humana promedio, con los mismos 43 puntos.
+ *  No se persiguen los puntos: se mira en qué se distingue esta cara del promedio y esa diferencia se le da a la nuestra. */
+export function calza(m: Modelo, idx: Record<string, number>, tomas: Toma[], parte: Record<string, number>, piso: Record<string, number>, techo: Record<string, number>, media: Marcas): { valores: Record<string, number>; error: number } {
+	const fr = tomas.find((t) => !t.perfil)!, pe = tomas.find((t) => t.perfil), rango: Record<string, number> = pe ? { ...LIBRES, ...HONDO } : LIBRES, nom = Object.keys(rango).filter((k) => m.barras.has(k)), n = nom.length, N = n + 1;
+	const x0 = nom.map((k) => parte[k] ?? 0), Q = endereza(fr.marcas), R = endereza(media), P = (k: string) => lugar(m, idx[k], {}), pl = P("pupilaL"), pr = P("pupilaR"), mm = (pl[0] - pr[0]) * 1000, oz = (pl[2] + pr[2]) / 2;
+	type Fila = { w: number; r: number; j: Float64Array }; const filas: Fila[] = [];
+	for (const k of FRENTE) {
+		if (!Q[k] || k.startsWith("pupila")) continue; const b = P(k), contorno = /^b\d/.test(k), d = nom.map((e) => desplaza(m.barras.get(e)!, idx[k])), dif: P2 = [Q[k][0] - R[k][0], Q[k][1] - R[k][1]];
+		// contorno: solo cuánto se abre; mentón, pelo y línea media: solo la altura
+		for (const e of contorno ? [0] : /[LR]$/.test(k) ? [0, 1] : [1]) { const base = e ? -(b[2] - oz) * 1000 : b[0] * 1000, meta = base + dif[e] * mm, j = new Float64Array(N); for (let i = 0; i < n; i++) j[i] = (e ? -d[i][2] : d[i][0]) * 1000; j[n] = -meta; filas.push({ w: peso(k), r: meta - base, j }); }
 	}
-	return { valores: Object.fromEntries(nom.map((k, i) => [k, x[i]])), error, camaras: cams };
+	// los ojos definen la escala: si las barras los separan o los suben, también cuenta
+	for (const k of ["pupilaL", "pupilaR"]) { const d = nom.map((e) => desplaza(m.barras.get(e)!, idx[k])), b = P(k), jx = new Float64Array(N), jz = new Float64Array(N); for (let i = 0; i < n; i++) { jx[i] = d[i][0] * 1000; jz[i] = -d[i][2] * 1000; } jx[n] = -b[0] * 1000; filas.push({ w: 2, r: 0, j: jx }, { w: 2, r: 0, j: jz }); }
+	const x = new Float64Array(N); x0.forEach((v, i) => { x[i] = v; }); let error = 0;
+	for (let v = 0; v < (pe ? 8 : 4); v++) {
+		const todas = filas.slice();
+		if (pe) {
+			// perfil: se alinea con la forma actual (giro, tamaño y lugar) y manda solo la profundidad
+			const vals = Object.fromEntries(nom.map((k, i) => [k, x[i]])), q = pe.marcas, izq = q.punta[0] < q.oido[0] ? 1 : -1, A: P2[] = [], B: P2[] = []; for (const k of PERFIL) { const p = lugar(m, idx[k], vals); A.push([q[k][0] * izq, q[k][1]]); B.push([p[1] * 1000, -p[2] * 1000]); }
+			const c = (l: P2[]): P2 => [l.reduce((s, y) => s + y[0], 0) / l.length, l.reduce((s, y) => s + y[1], 0) / l.length], ca = c(A), cb = c(B); let p1 = 0, p2 = 0, p3 = 0; A.forEach((u, i) => { const ux = u[0] - ca[0], uy = u[1] - ca[1], vx = B[i][0] - cb[0], vy = B[i][1] - cb[1]; p1 += ux * vx + uy * vy; p2 += ux * vy - uy * vx; p3 += ux * ux + uy * uy; }); const g = p1 / p3, h = p2 / p3;
+			PERFIL.forEach((k, i) => { if (k === "oido" || k === "gon" || k === "garganta") return; const ux = A[i][0] - ca[0], uy = A[i][1] - ca[1], Y = cb[0] + g * ux - h * uy, d = nom.map((e) => desplaza(m.barras.get(e)!, idx[k])), j = new Float64Array(N); let r = Y - B[i][0]; for (let e = 0; e < n; e++) { j[e] = d[e][1] * 1000; r += j[e] * x[e]; } todas.push({ w: 1.1 * (PESO[k] ?? 1), r, j }); });
+		}
+		// mínimos cuadrados con freno hacia la partida y topes por barra
+		const libre = new Array(N).fill(true); for (let z = 0; z < 6; z++) {
+			const A = new Float64Array(N * N), b = new Float64Array(N); for (const f of todas) { let r = f.r; for (let i = 0; i < N; i++) if (!libre[i]) r -= f.j[i] * x[i]; for (let i = 0; i < N; i++) { if (!libre[i] || !f.j[i]) continue; b[i] += f.w * f.j[i] * r; for (let k = 0; k <= i; k++) if (libre[k]) A[i * N + k] += f.w * f.j[i] * f.j[k]; } }
+			for (let i = 0; i < N; i++) { for (let k = 0; k < i; k++) A[k * N + i] = A[i * N + k]; if (!libre[i]) { A[i * N + i] = 1; b[i] = x[i]; continue; } const l = i === n ? 9000 : 6 / rango[nom[i]] ** 2; A[i * N + i] += l; if (i < n) b[i] += l * x0[i]; }
+			const s = resuelve(A, b, N); let cambio = false; for (let i = 0; i < N; i++) { if (!libre[i]) continue; if (i === n) { x[i] = s[i]; continue; } const lo = Math.max(piso[nom[i]] / 100, x0[i] - rango[nom[i]]), hi = Math.min(techo[nom[i]] / 100, x0[i] + rango[nom[i]]); if (s[i] < lo || s[i] > hi) { x[i] = Math.max(lo, Math.min(hi, s[i])); libre[i] = false; cambio = true; } else x[i] = s[i]; }
+			if (!cambio) break;
+		}
+		error = Math.sqrt(todas.reduce((s, f) => s + (f.r - f.j.reduce((a, j, i) => a + j * x[i], 0)) ** 2, 0) / todas.length); if (!pe) break;
+	}
+	// seguro: si la piel se dobla más que en la partida, se vuelve atrás hasta que no
+	const vals = (k: number) => ({ ...parte, ...Object.fromEntries(nom.map((e, i) => [e, x0[i] + (x[i] - x0[i]) * k])) }), tope = dobles(m, parte, m.normalBase) + 25; let k = 1; while (k > 0.3 && dobles(m, vals(k), m.normalBase) > tope) k -= 0.1;
+	return { valores: Object.fromEntries(nom.map((e, i) => [e, x0[i] + (x[i] - x0[i]) * k])), error };
 }
 
 /** Reparte todos los puntos a partir de cuatro toques. */

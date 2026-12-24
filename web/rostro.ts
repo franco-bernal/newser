@@ -73,3 +73,5 @@ export async function busca(o: HTMLCanvasElement, url: string): Promise<{ marcas
 }
 /** Con los dos ojos ya señalados. */
 export async function desdeOjos(o: HTMLCanvasElement, url: string, a: [number, number], b: [number, number]): Promise<Marcas> { const r = await traeRostro(url), d = Math.hypot(b[0] - a[0], b[1] - a[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]), m = r.media, mx = (m[IL] + m[IR]) / 2, my = (m[IL + 1] + m[IR + 1]) / 2, A = d * Math.cos(an), B = d * Math.sin(an); return aMarcas(afina(o, r, pose(m, (a[0] + b[0]) / 2 - (A * mx - B * my), (a[1] + b[1]) / 2 - (B * mx + A * my), A, B)).x); }
+/** La cara humana promedio con la que se entrenó, en los mismos puntos. */
+export const mediaHumana = async (url: string): Promise<Marcas> => { const { media } = await traeRostro(url); return Object.fromEntries(FRENTE.map((n, i) => [n, [media[i * 2], media[i * 2 + 1]]])); };
