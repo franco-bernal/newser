@@ -71,6 +71,7 @@ N=[ # id, grupo, etiqueta, funcion, minimo
 ('giba_alta','Nariz','Curva del puente, arriba',cp({'gib1':(0,-2.6,0),'puente':(0,-1.2,0)}),-1),('giba_baja','Nariz','Curva del puente, abajo',cp({'gib2':(0,-2.6,0),'puente':(0,-1.2,0)}),-1),
 ('punta_ancho','Nariz','Ancho de la punta',cp({'puL':(2.2,0,0)}),-1),('punta_filo','Nariz','Punta afilada',cp({'punta':(0,-2,0),'puL':(-.9,.9,0)}),-1),
 ('fosa_tamano','Nariz','Tamaño de las fosas',cp({'fosa':(1.1,0,1.5),'ala':(1.2,0,0)}),-1),('fosa_altura','Nariz','Altura de las alas',cp({'ala':(0,0,2.4),'fosa':(0,0,1.2)}),-1),('tabique','Nariz','Tabique hacia abajo',cp({'base':(0,-.6,-2.2)}),-1),
+('cachetes','Mejillas','Cachetes',cp({'mej':(3.4,-4.2,-.3),'mejA':(1.4,-3.6,-.6),'mejB':(2.6,-3.2,-.8),'mejC':(4.2,-1.4,-1),'mejL':(3.2,-.4,0),'hund':(3.2,-2.8,0),'gon2':(1.6,0,0)}),-1),
 ('pomulo_altura','Mejillas','Altura del pómulo',cp({'pom':(0,0,4.5),'pom2':(0,0,2.4),'hund':(0,0,2.4)}),-1),('pomulo_ancho','Mejillas','Ancho del pómulo',cp({'pom':(4.4,0,0),'temp':(1.2,0,0),'mejL':(2.4,0,0)}),-1),('pomulo_saliente','Mejillas','Pómulo hacia adelante',cp({'pom':(0,-3.6,0),'pom2':(0,-2.4,0)}),-1),
 ('manzana','Mejillas','Manzana de la mejilla',cp({'mejA':(.5,-4.2,.8),'pom2':(0,-2,0),'nlab':(0,-.9,0)}),-1),('mejilla_hundida','Mejillas','Hueco bajo el pómulo',cp({'hund':(-3,3.4,0),'mej':(-1,1.6,0),'mejL':(-1.6,0,0)}),-1),('mejilla_baja','Mejillas','Mejilla baja',cp({'mejB':(1.4,-3.4,0),'mejC':(2.8,-1,-.6),'mej':(.8,-1.2,0)}),-1),('mejilla_lado','Mejillas','Mejilla de costado',cp({'mejL':(4,0,0),'mejC':(3.2,0,0),'gon2':(2,0,0)}),-1),('mejilla_dentro','Mejillas','Junto a la nariz',cp({'nlab':(0,-3,0),'lag':(0,-1.6,0)}),-1),
 ('hoyuelos','Mejillas','Hoyuelos',pun((.0355,-.126,1.4690,.0030,.012,.0052,-.6,2.4,0)),0),('surco_nasal','Mejillas','Surco de la sonrisa',pun((.0275,-.137,1.4830,.0034,.012,.0125,0,1.7,0),(.0325,-.135,1.4865,.0050,.012,.0110,0,-.9,0)),0),
@@ -84,6 +85,24 @@ N=[ # id, grupo, etiqueta, funcion, minimo
 GR={'cara_ancho':'General','cara_largo':'General','frente':'Frente','pomulos':'Mejillas','mejillas':'Mejillas','mandibula':'Mandíbula y mentón','menton_ancho':'Mandíbula y mentón','menton_largo':'Mandíbula y mentón','menton_adelante':'Mandíbula y mentón','papada':'Mandíbula y mentón'}
 ORDEN=['General','Frente','Cejas','Ojos','Nariz','Mejillas','Boca','Mandíbula y mentón','Orejas','Piel y maquillaje','Cuerpo','Brazos y piernas']
 MINIMO={n:m for n,_,_,_,m in N}
+# Tope de cada barra (1 = lo que antes era 100). Donde no se dice nada, el rostro busca hasta 4.
+# limites() baja el tope hasta donde la piel empieza a doblarse. Cabeza y piernas no llegan a proporciones de niña.
+TOPE={'busto':(-1.7,1.9),'cintura':(-2.2,4),'cadera':(-3,2),'gluteos':(-2.8,2.2),'gluteos_alto':(-2,2),'torso':(-3,4),'hombros':(-2.4,4),'brazos':(-2.8,5),'cuello_grueso':(-3,4),'cuello_largo':(-2.2,4),'manos':(-2.4,3),'pies':(-2,3),'muslos':(-3.2,4),'pantorrillas':(-3.2,4),'piernas_largo':(-1,3),'cabeza':(-2.4,1),
+'ojo_tamano':(-2.4,1.8),'ojo_apertura':(-2.2,2),'oreja_punta':(-.8,3),'oreja_tamano':(-2.4,4),'oreja_abre':(-1.5,2.5),'oreja_gira':(-3,3),'doble_parpado':(0,2.5),'ceja_grosor':(-2,4),'ceja_altura':(-2.5,3)}
+def limites(CD,DC,DEF,F):
+    a,b,c=CD[F[:,0]],CD[F[:,1]],CD[F[:,2]]; N0=np.cross(b-a,c-a); r={}
+    ar=np.linalg.norm(N0,axis=1); ok=ar>1e-9
+    for n,_,_,_ in M.BARRAS:
+        m0=MINIMO.get(n,-1); lo,hi=TOPE.get(n,(-4. if m0 else 0.,4.)); lo=0. if m0==0 else lo; D=DC[n]; mv=np.abs(D[F]).max((1,2))>2e-5; mv&=ok; f=F[mv]; n0=N0[mv]; base=DEF.get(n,0); s=[]
+        for t in (lo,hi):
+            k=t
+            while abs(k)>1.0 and len(f):
+                X=CD[f]+D[f]*(k-base); q=np.cross(X[:,1]-X[:,0],X[:,2]-X[:,0]); mal=((q*n0).sum(1)<0).sum()
+                if mal<=max(4,(.10 if 'oreja' in n else .02)*len(f)): break
+                k*=.93
+            s.append(round(k,1))
+        r[n]=s
+    return r
 # las de color y piel las resuelve el sombreador: aqui solo el nombre y su valor de fabrica (0 a 1)
 ASPECTO=[('a_poros','Poros',.5),('a_brillo','Brillo de la piel',.35),('a_pecas','Pecas',0),('a_ojeras','Ojeras',.15),('a_rubor','Rubor',.5),('a_sombra','Sombra de ojos',.5),('a_labial','Intensidad del labial',.85),('a_labbrillo','Brillo de los labios',.5),('a_iris','Tamaño del iris',.5),('a_pupila','Tamaño de la pupila',.5),('a_pelobrillo','Brillo del pelo',.5),('a_raiz','Raíz oscura del pelo',0)]
 _vieja=M._ceja

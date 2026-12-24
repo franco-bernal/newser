@@ -64,7 +64,7 @@ us,Q=parte(q); pon(C[us],Nb[us],np.c_[cor,lab][us],W[us],col[us],0,{k:DC[k][us] 
 # --- manos ---
 ma=np.maximum(*mu); c0=ma[M.F0].max(1); q=M.F0[c0>-.12]; us,Q=parte(q); pon(C[us],Nb[us],np.c_[cor,np.full(len(C),-1.9)][us],W[us],np.array([30,0,0,0.]),0,{k:DC[k][us] for k in DC},tri(Q))
 # --- traje: malla gruesa, apenas inflada y alisada ---
-S_=M.suave(C,10); wt=(M.ss(.55,.75,C[:,2])*fz('pelvis','lumbar','torax','pecho','musloL','musloR','clavL','clavR'))[:,None]; Ct=C*(1-wt)+S_*wt; Ct=Ct+Nb*.0016
+S_=M.suave(C,10); wt=(M.ss(.55,.75,C[:,2])*fz('pelvis','lumbar','torax','pecho','musloL','musloR','clavL','clavR'))[:,None]; Ct=C*(1-wt)+S_*wt; pe_=(np.exp(-((C[:,2]-.795)/.055)**4)*np.exp(-(C[:,0]/.060)**4)*fz('pelvis','musloL','musloR'))[:,None]; Ct=Ct*(1-pe_)+M.suave(Ct,46)*pe_; pc_=(sum(M.gau(C,(s*.082,-.150,1.175),(.030,.05,.030)) for s in (1,-1)))[:,None]; pc_=np.clip(pc_*1.4,0,1); Ct=Ct*(1-pc_)+M.suave(Ct,16)*pc_; Ct=Ct+Nb*.0016
 q=M.F0[(cor[M.F0].min(1)<.12)&(C[M.F0][:,:,2].max(1)>.27)]; us,Q=parte(q); pon(Ct[us],Nb[us],np.c_[cor,np.zeros(len(C))][us],W[us],np.array([255.,255,255,255]),1,{k:DC[k][us] for k in DC},tri(Q))
 # --- botas: volumen cerrado alrededor de pie y pierna baja ---
 def bota(s):
@@ -109,7 +109,7 @@ pon(Pb,Nf,np.array(U),w,np.array([255.]*4),3,D,tri(Q),s=t_*1.0,o=.62+.38*(np.arr
 P2=[];N2=[];NC=40
 for z,k in ((Zt+.017,.0012),(Zt+.015,.0046),(Zt-.016,.0062),(Zt-.018,.0040)):
     for j in range(NC): t=2*math.pi*j/NC; rr=radio(t,z,.09,.010,.010)+k; P2.append([math.sin(t)*rr,ce_[1]-math.cos(t)*rr,z]); N2.append([math.sin(t),-math.cos(t),0])
-P2=np.array(P2); Q=np.array([[r*NC+j,(r+1)*NC+j,(r+1)*NC+(j+1)%NC,r*NC+(j+1)%NC] for r in range(3) for j in range(NC)]); I,K=vecinos(P2,kdd,10); D={k:trae(DC[k],I,K) for k in DC}; w=np.zeros((len(P2),len(HU))); w[:,ix['pelvis']]=1; pon(P2-sum(D[n]*v for n,v in DEF.items() if n in D),np.array(N2),P2[:,[0,2]]*3,w,np.array([40.,30,24,255]),4,D,tri(Q))
+P2=np.array(P2); Q=np.array([[r*NC+j,(r+1)*NC+j,(r+1)*NC+(j+1)%NC,r*NC+(j+1)%NC] for r in range(3) for j in range(NC)]); I,K=vecinos(P2,kdd,10); D={k:trae(DC[k],I,K) for k in DC}; w=np.zeros((len(P2),len(HU))); w[:,ix['pelvis']]=1; pon(P2-sum(D[n]*v for n,v in DEF.items() if n in D),np.array(N2),P2[:,[0,2]]*3,w,np.array([40.,30,24,255]),11,D,tri(Q))
 # --- ojos ---
 wc=np.zeros((1,len(HU))); wc[0,ix['cabeza']]=1; cabz=[f for n,f in TODO if n=='cabeza'][0]; cll=[f for n,f in TODO if n=='cuello_largo'][0]
 for s in (1,-1):
@@ -216,9 +216,9 @@ def dj(k):
 for k in ('piernas_largo','hombros','cuello_largo'): JD[k]=dj(k)
 # ---- escribir ----
 p=np.concatenate(V['p']); piso=p[:,2].min(); print('piso',piso,'puntos',len(p)); assert len(p)<65536; p[:,2]-=piso; JP[:,2]-=piso; n=np.concatenate(V['n']); u=np.concatenate(V['u']); w=np.concatenate(V['w']); c=np.concatenate(V['c']); m=np.concatenate(V['m']); s=np.concatenate(V['s']); o=np.concatenate(V['o']); I=np.concatenate(IXO+IXA).astype('<u2'); OP=sum(x.size for x in IXO)
-pd_=p+sum(np.concatenate(DV[k])*v for k,v in DEF.items() if k in DV); It=np.concatenate(IXO).reshape(-1,3); mt=m[It[:,0]]; bo=BVHTree.FromPolygons(pd_.tolist(),It[(mt!=8)&(mt!=7)].tolist()); bp_=BVHTree.FromPolygons(pd_.tolist(),It[(mt==0)].tolist()); ri=np.random.default_rng(1); R_=ri.normal(size=(40,3)); R_/=np.linalg.norm(R_,axis=1)[:,None]
+pd_=p+sum(np.concatenate(DV[k])*v for k,v in DEF.items() if k in DV); It=np.concatenate(IXO).reshape(-1,3); mt=m[It[:,0]]; bo=BVHTree.FromPolygons(pd_.tolist(),It[(mt!=8)&(mt!=7)&(mt!=3)&(mt!=11)].tolist()); bp_=BVHTree.FromPolygons(pd_.tolist(),It[(mt==0)].tolist()); ri=np.random.default_rng(1); R_=ri.normal(size=(40,3)); R_/=np.linalg.norm(R_,axis=1)[:,None]
 nd=np.zeros_like(pd_); f_=np.cross(pd_[It[:,1]]-pd_[It[:,0]],pd_[It[:,2]]-pd_[It[:,0]]); [np.add.at(nd,It[:,e],f_) for e in range(3)]; nd/=np.maximum(np.linalg.norm(nd,axis=1),1e-12)[:,None]
-for q in np.flatnonzero(np.isin(m,(0,1,4,5))):
+for q in np.flatnonzero(np.isin(m,(0,1,4,5,11))):
     nn=nd[q]; o0=Vector(pd_[q]+nn*.0007); c0_=0; far=.055 if m[q]==0 else .11
     for r_ in R_:
         d_=r_+nn; l_=math.sqrt(d_@d_)
@@ -244,5 +244,6 @@ for k,_ in TODO:
     if jq is not None: out+=jq.astype('<f4').tobytes()
     info.append((k,round(mx*1000,2),len(dat)))
 out+=JP.astype('<f4').tobytes(); open(SAL,'wb').write(out); print(info); print(len(p),'puntos',I.size//3,'triangulos',len(out),'bytes')
-json.dump({"barras":[[n,g_,e,B2.MINIMO.get(n,-1)] for n,g_,e,_ in M.BARRAS],"aspecto":B2.ASPECTO,"gestos":[[n,e] for n,e,_ in M.GESTOS],"fabrica":DEF,"colores":json.load(open("/srv/taller3d/trabajo/editor/colores.json"))},open(BJ,'w'),ensure_ascii=False)
+LIMI=B2.limites(CD,{k:v for k,v in DC.items()},DEF,np.vstack([M.FA[:,[0,1,2]],M.FA[:,[0,2,3]]])); print('LIMITES',LIMI)
+json.dump({"barras":[[n,g_,e,*LIMI[n]] for n,g_,e,_ in M.BARRAS],"aspecto":B2.ASPECTO,"gestos":[[n,e] for n,e,_ in M.GESTOS],"fabrica":DEF,"colores":json.load(open("/srv/taller3d/trabajo/editor/colores.json"))},open(BJ,'w'),ensure_ascii=False)
 open(RS,'w').write("//! Dónde se dobla cada hueso de Ella, en metros. Lo escribe herramientas/ella-propia/hornea.py.\npub const HUESOS: usize = 22;\n/// pelvis, lumbar, tórax, pecho, cuello, cabeza y por lado (derecha, izquierda): clavícula, brazo, antebrazo, mano, muslo, pierna, pie, dedos.\npub const PIV: [[f32; 3]; HUESOS] = ["+", ".join("["+", ".join("%.5f"%x for x in q)+"]" for q in JP)+"];\n"); print(np.c_[JP].round(3).tolist())

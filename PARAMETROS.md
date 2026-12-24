@@ -6,7 +6,7 @@ Qué deja cambiar cada editor y con qué barra lo hacemos nosotros. No lleva val
 
 **Black Desert** no publica una lista de barras: marca más de 20 zonas en la cara y cada una se mueve, gira y agranda en tres ejes. Por eso aquí figura solo donde la guía nombra la zona.
 
-**Resumen:** 153 parámetros registrados, 133 ya se pueden cambiar en Newser y 18 faltan.
+**Resumen:** 154 parámetros registrados, 134 ya se pueden cambiar en Newser y 18 faltan.
 
 
 ## General
@@ -109,6 +109,7 @@ Qué deja cambiar cada editor y con qué barra lo hacemos nosotros. No lleva val
 | Pómulo: ancho | Elden Ring, Dragon's Dogma 2 | `pomulo_ancho` |
 | Pómulo: hacia adelante | Elden Ring | `pomulo_saliente` |
 | Mejillas llenas | Elden Ring, Dragon's Dogma 2, Black Desert, MakeHuman | `mejillas` |
+| Cachetes | Dragon's Dogma 2, Black Desert | `cachetes` |
 | Manzana de la mejilla (frente) | Dragon's Dogma 2, Black Desert | `manzana` |
 | Hueco bajo el pómulo | Elden Ring, Dragon's Dogma 2 | `mejilla_hundida` |
 | Mejilla baja | Black Desert | `mejilla_baja` |
