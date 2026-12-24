@@ -3,6 +3,7 @@
 Taller de personajes 3D en el navegador: barras de rostro y cuerpo, colores, gestos, poses, vistas (color, gris, malla, huesos), modelos guardados y JSON. Motor propio, sin bibliotecas: TypeScript y WebGL2. En línea en `/newser` de la web personal (pide sesión).
 
 - `web/`: el programa. `modelo.ts` (lee el modelo y aplica las barras), `sombra.ts` (sombreadores), `poses.ts`, `fisica.ts` (pelo: 48 mechones madre de 10 nudos; falda: tela de 11 por 104 puntos; ambos chocan con cápsulas medidas en el cuerpo), `newser.ts` (pantalla y dibujo), `datos/ella.nws` (modelo comprimido).
+- `web/foto.ts` y `web/ajuste.ts`: pestaña Foto. Se marcan cuatro lugares, el programa reparte los puntos, la persona los corrige y `calza` busca (mínimos cuadrados con freno) las barras y la cámara que mejor los explican; `colores` toma piel, labios, ojos, cejas y pelo. Sin detector ni bibliotecas; la foto no sale del aparato ni se guarda. Solo forma y colores: la foto no se pega sobre la cara. Pide confirmar que es propia o de una persona adulta que dio permiso.
 - `modelo/`: cómo se fabrica. `motor.py` define cada barra (`BARRAS`) y gesto (`GESTOS`); `hornea.py` arma ropa, pelo, ojos y barras; `fabrica.json` son los valores de fábrica (de -1 a 1). Rehacer: `modelo/hornea.sh`.
 - `PARAMETROS.md`: registro de los parámetros que usan Elden Ring, Dragon's Dogma 2, Black Desert y MakeHuman, y nuestra barra para cada uno (`modelo/parametros.py`). `modelo/barras2.py` tiene las barras que salieron de ahí.
 - `personajes/`: los JSON que va mandando Franco.

@@ -62,7 +62,7 @@ Nb=normales(C,M.FA); fn=M._or*0+1
 # --- cabeza y cuello (fina) ---
 ce=C[M.FA].mean(1); q=M.FA[(ce[:,2]>1.352)&(np.abs(ce[:,0])<.115)]; 
 q=q[~((np.abs(ce[(ce[:,2]>1.352)&(np.abs(ce[:,0])<.115)][:,0])<.03)&(np.isin(q,np.where((C[:,1]>-.118)&(C[:,2]>1.45)&(C[:,2]<1.485)&(np.abs(C[:,0])<.03)&(C[:,1]<-.09))[0]).any(1)))] if False else q
-us,Q=parte(q); pon(C[us],Nb[us],np.c_[cor,lab][us],W[us],col[us],0,{k:DC[k][us] for k in DC},tri(Q))
+us,Q=parte(q); US0=us; pon(C[us],Nb[us],np.c_[cor,lab][us],W[us],col[us],0,{k:DC[k][us] for k in DC},tri(Q))
 # --- manos ---
 ma=np.maximum(*mu); c0=ma[M.F0].max(1); q=M.F0[c0>-.12]; us,Q=parte(q); pon(C[us],Nb[us],np.c_[cor,np.full(len(C),-1.9)][us],W[us],np.array([30,0,0,0.]),0,{k:DC[k][us] for k in DC},tri(Q))
 # --- traje: malla gruesa, apenas inflada y alisada ---
@@ -113,6 +113,16 @@ for z,k in ((Zt+.017,.0012),(Zt+.015,.0046),(Zt-.016,.0062),(Zt-.018,.0040)):
     r1=np.array([radio(2*math.pi*j/NC,z,.12,.014,.014) for j in range(NC)]); r1=np.maximum(r1,np.maximum(np.roll(r1,1),np.roll(r1,-1))*.985); r1=(np.roll(r1,1)+2*r1+np.roll(r1,-1))/4
     for j in range(NC): t=2*math.pi*j/NC; rr=r1[j]+k+.0022; P2.append([math.sin(t)*rr,ce_[1]-math.cos(t)*rr,z]); N2.append([math.sin(t),-math.cos(t),0])
 P2=np.array(P2); Q=np.array([[r*NC+j,(r+1)*NC+j,(r+1)*NC+(j+1)%NC,r*NC+(j+1)%NC] for r in range(3) for j in range(NC)]); I,K=vecinos(P2,kdd,10); D={k:trae(DC[k],I,K) for k in DC}; w=trae(W*(np.isin(np.arange(len(HU)),[ix[h] for h in ('pelvis','lumbar','torax')])[None]),I,K); w/=w.sum(1)[:,None]; pon(P2-sum(D[n]*v for n,v in DEF.items() if n in D),np.array(N2),P2[:,[0,2]]*3,w,np.array([40.,30,24,255]),11,D,tri(Q))
+PUNTOS_={}
+def cabeza_en(p): return int(((C[US0]-np.array(p))**2).sum(1).argmin())
+_f=lambda x,z:M.cerca(x,z)
+for n,x,z in (('pelo',0,1.6040),('punta',0,1.504),('base',0,1.4935),('ls',0,1.4765),('boca',0,1.467),('li',0,1.4562),('menton',0,1.4225)): PUNTOS_[n]=cabeza_en(_f(x,z))
+for n,x,z in (('oi',.0205,1.5335),('oe',.0462,1.535),('os',.033,1.5402),('ob',.033,1.5285),('ala',.0156,1.499),('com',.0243,1.467),('cup',.0055,1.4772),('puente',.0088,1.526)):
+    for s,l in ((1,'L'),(-1,'R')): PUNTOS_[n+l]=cabeza_en(_f(x,z)*[s,1,1])
+for n,z in (('b1',1.545),('b2',1.515),('b3',1.486),('b4',1.462),('b5',1.442),('b6',1.428)):
+    m_=(np.abs(C[US0][:,2]-z)<.0035)&(C[US0][:,1]<-.036)&(C[US0][:,0]>0)&(M._or[US0]<.5); i_=np.flatnonzero(m_); k_=i_[C[US0][i_,0].argmax()]; PUNTOS_[n+'L']=int(k_); PUNTOS_[n+'R']=cabeza_en(C[US0][k_]*[-1,1,1])
+for n,x,z in (('frente',0,1.592),('glabela',0,1.558),('nasion',0,1.5425),('puentem',0,1.523),('surco',0,1.4475),('mentonf',0,1.436)): PUNTOS_[n]=cabeza_en(_f(x,z))
+for n,p in (('bajo',(0,-.110,1.424)),('garganta',(0,-.080,1.395)),('gon',(.056,-.055,1.455)),('oido',(.071,-.062,1.518))): PUNTOS_[n]=cabeza_en(p)
 # --- ojos ---
 wc=np.zeros((1,len(HU))); wc[0,ix['cabeza']]=1; cabz=[f for n,f in TODO if n=='cabeza'][0]; cll=[f for n,f in TODO if n=='cuello_largo'][0]
 for s in (1,-1):
@@ -120,7 +130,7 @@ for s in (1,-1):
     for r in range(1,NB+1): b=r/NB*1.62; P+=[[math.sin(b)*math.sin(2*math.pi*j/NA),-math.cos(b),math.sin(b)*math.cos(2*math.pi*j/NA)] for j in range(NA)]
     N=np.array(P); P=N*M.RO; f=[(0,1+(j+1)%NA,1+j) for j in range(NA)]+[t for r in range(NB-1) for j in range(NA) for t in ((1+r*NA+j,1+r*NA+(j+1)%NA,1+(r+1)*NA+j),(1+r*NA+(j+1)%NA,1+(r+1)*NA+(j+1)%NA,1+(r+1)*NA+j))]
     X=P+o; w=np.repeat(wc,len(X),0); D={'ojo_fondo':np.tile([0,.0036,0],(len(P),1)),'ojo_tamano':P*.22,'ojo_separacion':np.tile([s*.0035,0,0],(len(P),1)),'ojo_altura':np.tile([0,0,.0045],(len(P),1)),'cabeza':(X-[0,-.03,1.43])*.07,'cuello_largo':np.tile([0,0,.018],(len(P),1))}
-    sombra=1-.55*M.ss(.12,.62,N[:,2]); pon(X,N,.5+P[:,[0,2]]/.0063*.235,w,np.array([255.]*4),7,D,np.array(f),o=sombra)
+    PUNTOS_[f'pupila{"L" if s==1 else "R"}']=NV; sombra=1-.55*M.ss(.12,.62,N[:,2]); pon(X,N,.5+P[:,[0,2]]/.0063*.235,w,np.array([255.]*4),7,D,np.array(f),o=sombra)
 # --- pestanas y delineado: siguen al borde del parpado ---
 bv=BVHTree.FromPolygons(C.tolist(),M.FA.tolist())
 def borde(s,arr):
@@ -154,7 +164,7 @@ for s in (1,-1):
     P=[];U=[];T_=[];H_=[]; n=22; ne=5
     for i in range(n):
         t=i/(n-1)
-        for j in range(ne): h=j/(ne-1)*2-1; x=.0125+.0420*t; z=1.5588+.0030*math.sin(min(t/.7,1)*1.57)-max(t-.7,0)*.012+h*.0052*(1-.45*t**1.6); P.append([s*x,0,z]); U.append([h,t]); T_.append(t); H_.append(h*(1-.45*t**1.6))
+        for j in range(ne): h=j/(ne-1)*2-1; x=.0125+.0420*t; z=1.5588+.0030*math.sin(min(t/.7,1)*1.57)-max(t-.7,0)*.012+h*.0052*(1-.45*t**1.6); P.append([s*x,0,z]); U.append([h,t]); [PUNTOS_.__setitem__(q_+('L' if s==1 else 'R'),NV+i*ne+j) for q_,i_ in (('c1',2),('c2',14),('c3',20)) if i==i_ and j==2]; T_.append(t); H_.append(h*(1-.45*t**1.6))
     def baja(P,b): return np.array([(lambda r:np.array(r[0])+np.array(r[1])*.0007)(b.ray_cast(Vector((p[0],-.4,p[2])),Vector((0,1,0)))) for p in P])
     X=baja(P,bv); M.CEJA=dict(t=np.array(T_),h=np.array(H_)); M._cache.clear(); D={k:f(X) for k,f in TODO}
     for k in ('ceja_altura','ceja_inclinacion','ceja_arco','ceja_grosor','ceja_separacion','ceja_largo'): Y=X+D[k]; D[k]=baja(Y,bv)-X
@@ -248,5 +258,5 @@ for k,_ in TODO:
     info.append((k,round(mx*1000,2),len(dat)))
 out+=JP.astype('<f4').tobytes(); open(SAL,'wb').write(out); print(info); print(len(p),'puntos',I.size//3,'triangulos',len(out),'bytes')
 LIMI=B2.limites()
-json.dump({"barras":[[n,g_,e,*LIMI[n]] for n,g_,e,_ in M.BARRAS],"aspecto":B2.ASPECTO,"gestos":[[n,e] for n,e,_ in M.GESTOS],"fabrica":DEF,"colores":json.load(open("/srv/taller3d/trabajo/editor/colores.json"))},open(BJ,'w'),ensure_ascii=False)
+json.dump({"puntos":PUNTOS_,"barras":[[n,g_,e,*LIMI[n]] for n,g_,e,_ in M.BARRAS],"aspecto":B2.ASPECTO,"gestos":[[n,e] for n,e,_ in M.GESTOS],"fabrica":DEF,"colores":json.load(open("/srv/taller3d/trabajo/editor/colores.json"))},open(BJ,'w'),ensure_ascii=False)
 open(RS,'w').write("//! Dónde se dobla cada hueso de Ella, en metros. Lo escribe herramientas/ella-propia/hornea.py.\npub const HUESOS: usize = 22;\n/// pelvis, lumbar, tórax, pecho, cuello, cabeza y por lado (derecha, izquierda): clavícula, brazo, antebrazo, mano, muslo, pierna, pie, dedos.\npub const PIV: [[f32; 3]; HUESOS] = ["+", ".join("["+", ".join("%.5f"%x for x in q)+"]" for q in JP)+"];\n"); print(np.c_[JP].round(3).tolist())
