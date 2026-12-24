@@ -10,7 +10,7 @@ export const TRAZOS: [boolean, string[]][] = [[false, ["b1L", "b2L", "b3L", "b4L
 const PESO: Record<string, number> = { pelo: 0.15, punta: 1, menton: 1.2, frente: 0.5, garganta: 0.3, gon: 0.5, oido: 0.5, bajo: 0.7 };
 const peso = (n: string) => PESO[n] ?? (/^(o|pup)/.test(n) ? 1.7 : /^(ala|com|ls|li|cup|boca|base)/.test(n) ? 1.4 : /^b\d/.test(n) ? 0.8 : 1);
 /** Barras que una foto de frente puede decir, y cuánto puede moverse cada una desde la partida (1 = 100). El resto no se toca. */
-const LIBRES: Record<string, number> = { cara_ancho: 1.8, cara_largo: 1.8, mandibula: 1.6, menton_ancho: 1.3, menton_largo: 1.2, pomulo_ancho: 0.8, mejilla_lado: 0.8, sienes: 0.8, frente_alto: 0.8, ojo_tamano: 1.1, ojo_largo: 0.9, ojo_apertura: 0.8, ojo_inclinacion: 1.4, ojo_separacion: 1.5, ojo_altura: 1.0, ceja_altura: 1.6, ceja_inclinacion: 1.4, ceja_arco: 1.2, ceja_separacion: 1.2, ceja_largo: 1.0, nariz_ancho: 1.6, nariz_puente_ancho: 0.6, nariz_largo: 1.4, nariz_altura: 0.8, boca_ancho: 1.7, boca_altura: 1.2, labio_sup: 1.4, labio_inf: 1.4, comisuras: 0.9, cupido: 0.7, cupido_ancho: 0.7 };
+const LIBRES: Record<string, number> = { cara_ancho: 1.8, cara_largo: 1.8, mandibula: 1.6, menton_ancho: 1.3, menton_largo: 1.2, pomulo_ancho: 0.8, mejilla_lado: 0.8, sienes: 0.8, frente_alto: 0.8, ojo_tamano: 1.1, ojo_largo: 0.9, ojo_apertura: 0.8, ojo_inclinacion: 1.4, ojo_separacion: 1.5, ojo_altura: 1.0, nariz_ancho: 1.6, nariz_puente_ancho: 0.6, nariz_largo: 1.4, nariz_altura: 0.8, boca_ancho: 1.7, boca_altura: 1.2, labio_sup: 1.4, labio_inf: 1.4, comisuras: 0.9, cupido: 0.7, cupido_ancho: 0.7 };
 /** Las que solo se ven de perfil. */
 const HONDO: Record<string, number> = { nariz_saliente: 1.8, nariz_puente: 1.4, nariz_punta: 1.4, giba_alta: 1.0, giba_baja: 1.0, menton_adelante: 1.8, frente: 1.2, frente_plana: 1.0, ceja_hueso: 1.0, boca_adelante: 1.4, menton_surco: 0.8, papada: 1.0, saliente: 1.0, entrecejo: 0.7 };
 const desplaza = (b: Barra, i: number): [number, number, number] => {
@@ -31,7 +31,7 @@ export const lugar = (m: Modelo, i: number, v: Record<string, number>): number[]
 /** Pone derechos los puntos de frente, en distancias entre ojos, y promedia los dos lados: así un giro leve de la cabeza no deforma. */
 export function endereza(q: Marcas): Marcas {
 	const a = q.pupilaR, b = q.pupilaL, d = Math.hypot(b[0] - a[0], b[1] - a[1]), c = (b[0] - a[0]) / d, s = (b[1] - a[1]) / d, cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, r: Marcas = {}, t: Marcas = {};
-	for (const [n, p] of Object.entries(q)) { const x = (p[0] - cx) / d, y = (p[1] - cy) / d; r[n] = [x * c + y * s, y * c - x * s]; }
+	for (const n of FRENTE) { const p = q[n], x = (p[0] - cx) / d, y = (p[1] - cy) / d; r[n] = [x * c + y * s, y * c - x * s]; }
 	// el eje de la cara: de los ojos al mentón
 	const eje = r.menton[0] / r.menton[1]; for (const n in r) r[n] = [r[n][0] - r[n][1] * eje, r[n][1]];
 	for (const [n, p] of Object.entries(r)) { const l = n.slice(-1), o = l === "L" ? r[`${n.slice(0, -1)}R`] : l === "R" ? r[`${n.slice(0, -1)}L`] : null; t[n] = o ? [(p[0] - o[0]) / 2, (p[1] + o[1]) / 2] : [0, p[1]]; }

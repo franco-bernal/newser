@@ -83,7 +83,7 @@ function sombrea(m: Modelo, ni: number) {
 }
 
 /** Barras de forma (de -1 a 1). Se llama solo cuando se mueve una. */
-export function moldea(m: Modelo, v: Record<string, number>) {
+export function moldea(m: Modelo, v: Record<string, number>, malla?: Float32Array | null) {
 	m.forma.set(m.base);
 	m.piv.set(m.piv0);
 	for (const [n, k] of Object.entries(v)) {
@@ -92,6 +92,7 @@ export function moldea(m: Modelo, v: Record<string, number>) {
 		suma(b, k, m.forma);
 		if (b.huesos) for (let i = 0; i < m.piv.length; i++) m.piv[i] += b.huesos[i] * k;
 	}
+	if (malla) for (let i = 0; i < malla.length; i++) m.forma[i] += malla[i];
 	// los pies quedan siempre en el piso
 	const sube = m.piv0[12 * 3 + 2] - m.piv[12 * 3 + 2];
 	if (Math.abs(sube) > 1e-5) {
