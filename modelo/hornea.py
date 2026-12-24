@@ -91,15 +91,15 @@ for s in (1,-1):
 # --- falda tableada y cinturon ---
 TB=((fz('pelvis','lumbar','torax')+fz('musloL','musloR'))>.6)&(C[:,2]>.66)&(C[:,2]<1.08); BP=CD[TB]; Zt,Zb=1.012,.715; NT=26; COLS=[]; ce_=np.array([0,-.02])
 _an=np.arctan2(BP[:,0]-ce_[0],-(BP[:,1]-ce_[1])); _rd=np.hypot(BP[:,0]-ce_[0],BP[:,1]-ce_[1])
-def radio(t,z): d=np.abs((_an-t+math.pi)%(2*math.pi)-math.pi); m=(BP[:,2]>z-.016)&(BP[:,2]<z+.022)&(d<.17); return _rd[m].max() if m.any() else .12
+def radio(t,z,da=.17,z0=.016,z1=.022): d=np.abs((_an-t+math.pi)%(2*math.pi)-math.pi); m=(BP[:,2]>z-z0)&(BP[:,2]<z+z1)&(d<da); return _rd[m].max() if m.any() else .12
 FI=11; ang=[]; 
 for i in range(NT): a0=2*math.pi*i/NT; da=2*math.pi/NT; ang+=[(a0,.0),(a0+da*.62,.0),(a0+da*.66,-1.),(a0+da*.98,-1.)]
-zz=np.linspace(Zt,Zb,FI); R0=np.array([[radio(t,z) for t,_ in ang] for z in zz]); R0=np.maximum.accumulate(R0,0); R0=(np.roll(R0,2,1)+np.roll(R0,1,1)*1+R0*2+np.roll(R0,-1,1)+np.roll(R0,-2,1))/6
+zz=np.linspace(Zt,Zb,FI); R0=np.array([[radio(t,z) if z<Zt-.03 else radio(t,z,.09,.010,.010) for t,_ in ang] for z in zz]); R0=np.maximum.accumulate(R0,0); R0=(np.roll(R0,2,1)+np.roll(R0,1,1)*1+R0*2+np.roll(R0,-1,1)+np.roll(R0,-2,1))/6
 P=[];U=[];NN=[]; L=len(ang)+1
 for r,z in enumerate(zz):
     k=r/(FI-1)
     for j in range(L):
-        t,pl=ang[j%len(ang)]; t=t+(2*math.pi if j==len(ang) else 0); rr=R0[r][j%len(ang)]+.006+.034*k**1.2+pl*(.0015+.010*k); P.append([ce_[0]+math.sin(t)*rr,ce_[1]-math.cos(t)*rr,z]); U.append([t/(2*math.pi)*1.0,(Zt-z)*1.05]); NN.append([math.sin(t),-math.cos(t),.25])
+        t,pl=ang[j%len(ang)]; t=t+(2*math.pi if j==len(ang) else 0); rr=R0[r][j%len(ang)]+.0008+.0052*min(1,k*5)+.034*k**1.2+pl*(.0004+.0110*k); P.append([ce_[0]+math.sin(t)*rr,ce_[1]-math.cos(t)*rr,z]); U.append([t/(2*math.pi)*1.0,(Zt-z)*1.05]); NN.append([math.sin(t),-math.cos(t),.25])
 P=np.array(P); Q=np.array([[r*L+j,(r+1)*L+j,(r+1)*L+j+1,r*L+j+1] for r in range(FI-1) for j in range(L-1)]); Nf=normales(P,Q); Nf*=np.sign((Nf*np.array(NN)).sum(1))[:,None]; Nf=Nf*.6+np.array(NN)*.4
 kk=np.clip((Zt-P[:,2])/(Zt-Zb),0,1); I,K=vecinos(np.c_[P[:,0]*.92,(P[:,1]+.02)*.92-.02,P[:,2]],kdd,10); okh=np.array([[TB[i] for i in r] for r in I]); K=K*okh+1e-9; K/=K.sum(1)[:,None]; D={k:trae(DC[k],I,K) for k in DC}
 # la falda sigue a la cadera: las barras de ancho se suavizan alrededor
@@ -107,8 +107,8 @@ for k in D: X_=D[k].reshape(FI,L,3); X_=(np.roll(X_[:,:-1],1,1)+X_[:,:-1]+np.rol
 Pb=P-sum(D[n]*v for n,v in DEF.items() if n in D); w=np.zeros((len(P),len(HU))); t_=M.ss(0,1,np.clip((.93-P[:,2])/.17,0,1)); e_=M.ss(0,1,np.clip((P[:,0]+.05)/.10,0,1)); w[:,ix['pelvis']]=1-t_; w[:,ix['musloL']]=t_*e_; w[:,ix['musloR']]=t_*(1-e_)
 pon(Pb,Nf,np.array(U),w,np.array([255.]*4),3,D,tri(Q),s=t_*1.0,o=.62+.38*(np.array([a for _ in range(FI) for a in [p+1 for _,p in ang]+[1]])))
 P2=[];N2=[];NC=40
-for z,k in ((Zt+.018,.0045),(Zt+.016,.0075),(Zt-.016,.0085),(Zt-.018,.0055)):
-    for j in range(NC): t=2*math.pi*j/NC; rr=max(radio(t,Zt-.012),radio(t,Zt+.012))+k; P2.append([math.sin(t)*rr,ce_[1]-math.cos(t)*rr,z]); N2.append([math.sin(t),-math.cos(t),0])
+for z,k in ((Zt+.017,.0012),(Zt+.015,.0046),(Zt-.016,.0062),(Zt-.018,.0040)):
+    for j in range(NC): t=2*math.pi*j/NC; rr=radio(t,z,.09,.010,.010)+k; P2.append([math.sin(t)*rr,ce_[1]-math.cos(t)*rr,z]); N2.append([math.sin(t),-math.cos(t),0])
 P2=np.array(P2); Q=np.array([[r*NC+j,(r+1)*NC+j,(r+1)*NC+(j+1)%NC,r*NC+(j+1)%NC] for r in range(3) for j in range(NC)]); I,K=vecinos(P2,kdd,10); D={k:trae(DC[k],I,K) for k in DC}; w=np.zeros((len(P2),len(HU))); w[:,ix['pelvis']]=1; pon(P2-sum(D[n]*v for n,v in DEF.items() if n in D),np.array(N2),P2[:,[0,2]]*3,w,np.array([40.,30,24,255]),4,D,tri(Q))
 # --- ojos ---
 wc=np.zeros((1,len(HU))); wc[0,ix['cabeza']]=1; cabz=[f for n,f in TODO if n=='cabeza'][0]; cll=[f for n,f in TODO if n=='cuello_largo'][0]
@@ -157,7 +157,7 @@ for s in (1,-1):
     for k in ('ceja_altura','ceja_inclinacion','ceja_arco','ceja_grosor'): Y=X+D[k]; D[k]=baja(Y,bv)-X
     f=np.array([t for i in range(n-1) for j in range(ne-1) for t in ((i*ne+j,i*ne+j+1,(i+1)*ne+j),(i*ne+j+1,(i+1)*ne+j+1,(i+1)*ne+j))]); pon(X,np.array([np.array(bv.find_nearest(Vector(p))[1]) for p in X]),np.array(U),np.repeat(wc,len(X),0),np.array([128.]*4),10,D,f,alfa=True); M.CEJA=None
 # --- pelo: guias sobre la forma de fabrica, sin contar las orejas (asi salen entre el pelo) ---
-fo=M.FA[~np.isin(M.FS,(4,5))]; pelo.FR=0; k=(CD[:,2].max()-1.5344)/.107; g=pelo.crea(CD,fo,np.array([0,-.03*k-.0,1.5344+.0006])+[0,0,-.002],bpy.data.materials.new('x'),k=k,largo=.60,guias=560,hijos=0)
+fo=M.FA[~np.isin(M.FS,(4,5))]; pelo.FR=0; k=(CD[:,2].max()-1.5344)/.107; g=pelo.crea(CD,fo,np.array([0,-.03*k-.0,1.5344+.0006])+[0,0,-.002],bpy.data.materials.new('x'),k=k,largo=.60,guias=740,hijos=0)
 # mechones de adelante, iguales a cada lado: nacen en la sien y caen delante de la oreja
 def mechon(x0,y0,z0,dx,l):
     r=[]
@@ -174,13 +174,17 @@ def mechon(x0,y0,z0,dx,l):
 bvd0=BVHTree.FromPolygons(CD.tolist(),M.FA.tolist()); fr=[]
 rr=np.random.default_rng(8)
 for i in range(5): t=i/4; fr+=mechon(.056+.010*t+rr.normal()*.001,-.092+.022*t,1.592-.016*t,-.02+.05*rr.random(),.34+.16*rr.random())
-g=np.concatenate([g,np.array(fr)]); PU=14; NGU=len(g); print('guias',g.shape); hw=[];P=[];N=[];U=[];CC=[];F=[];SS=[]; ojz=1.5344
+g=np.concatenate([g,np.array(fr)]); PU=18; NGU=len(g); print('guias',g.shape); hw=[];P=[];N=[];U=[];CC=[];F=[];SS=[]; ojz=1.5344
 for G_,c_ in enumerate(g):
     sg_=np.linalg.norm(np.diff(c_,axis=0),axis=1); la=np.r_[0,np.cumsum(sg_)]*1.0; Lr=la[-1]*(.84+.16*((G_*.6180)%1)); en=lambda t:np.array([np.interp(t*Lr,la,c_[:,e]) for e in range(3)]); b0=len(P)
     for i in range(PU):
-        t=(i/(PU-1))**1.3; p=en(t); ta=en(min(1,t+.04))-en(max(0,t-.04)); ta/=np.linalg.norm(ta)+1e-9; cen=np.array([0,-.02 if p[2]>ojz else .0,min(p[2],ojz+.065)]); n=p-cen; n-=ta*(n@ta); n/=np.linalg.norm(n)+1e-9; l=np.cross(ta,n); an=(.0115 if t>.12 else .0080+.029*t)*(1-.5*max(0,(t-.7)/.3))*(.85+.3*((G_*.377)%1))*(.52 if G_>=NGU-10 else 1)
+        t=(i/(PU-1))**1.3; p=en(t); ta=en(min(1,t+.04))-en(max(0,t-.04)); ta/=np.linalg.norm(ta)+1e-9; cen=np.array([0,-.02 if p[2]>ojz else .0,min(p[2],ojz+.065)]); n=p-cen; n-=ta*(n@ta); n/=np.linalg.norm(n)+1e-9; l=np.cross(ta,n); an=(.0100 if t>.12 else .0074+.0217*t)*(1-.5*max(0,(t-.7)/.3))*(.85+.3*((G_*.377)%1))*(.52 if G_>=NGU-10 else 1)
         for d_ in (-1,1): P.append(p+l*an*d_+n*.0013*(G_%3)); q_=n+l*d_*.55; N.append(q_/np.linalg.norm(q_)); U.append([d_,t]); CC.append([G_%251,*(127.5+127.5*ta)]); SS.append(np.clip((ojz-.01-p[2])/.42,0,1)); hw.append(p)
     F+=[t for i in range(PU-1) for t in ((b0+2*i,b0+2*i+2,b0+2*i+1),(b0+2*i+1,b0+2*i+2,b0+2*i+3))]
+NC_=48; rasgo=np.array([np.r_[c_[0]*1.2,c_[len(c_)//2],c_[-1]*.8] for c_ in g]); rk=np.random.default_rng(2); cen_=rasgo[rk.choice(NGU,NC_,replace=False)]
+for _ in range(25): dd=((rasgo[:,None]-cen_[None])**2).sum(2); a_c=dd.argmin(1); cen_=np.array([rasgo[a_c==q].mean(0) if (a_c==q).any() else cen_[q] for q in range(NC_)])
+dd=np.sqrt(((rasgo[:,None]-cen_[None])**2).sum(2)); o2=dd.argsort(1)[:,:2]; d1=dd[np.arange(NGU),o2[:,0]]; d2=dd[np.arange(NGU),o2[:,1]]; mz=np.clip(d1/(d1+d2),0,.5)
+GRUPO=np.repeat(np.c_[o2,np.round(mz*255)],PU*2,0).astype(int); print('grupos',NC_,np.bincount(o2[:,0],minlength=NC_).min())
 P=np.array(P); hw=np.array(hw); ba=np.clip((1.44-hw[:,2])/.12,0,1); w=np.zeros((len(P),len(HU))); w[:,ix['cabeza']]=1-.6*ba; w[:,ix['pecho']]=.6*ba; I,K=vecinos(hw,kdd,4); dist=np.linalg.norm(hw-CD[I[:,0]],axis=1); ca=np.exp(-(dist/.045)**2)[:,None]
 D={k:trae(DC[k]*(1-M._or)[:,None],I,K)*ca for k in DC if not k.startswith(('g_','ojo','labio','boca','nariz','ceja','comis','oreja'))}; D['cuello_largo']=np.array([[0,0,.018]])*(1-ba*.75)[:,None]; D['cabeza']=(hw-[0,-.03,1.43])*.07*(1-ba)[:,None]
 pon(P-sum(D[n]*v for n,v in DEF.items() if n in D),np.array(N),np.array(U),w,np.array(CC),9,D,np.array(F),s=np.array(SS),alfa=True)
@@ -198,8 +202,19 @@ def dj(k):
 for k in ('piernas_largo','hombros','cuello_largo'): JD[k]=dj(k)
 # ---- escribir ----
 p=np.concatenate(V['p']); piso=p[:,2].min(); print('piso',piso,'puntos',len(p)); assert len(p)<65536; p[:,2]-=piso; JP[:,2]-=piso; n=np.concatenate(V['n']); u=np.concatenate(V['u']); w=np.concatenate(V['w']); c=np.concatenate(V['c']); m=np.concatenate(V['m']); s=np.concatenate(V['s']); o=np.concatenate(V['o']); I=np.concatenate(IXO+IXA).astype('<u2'); OP=sum(x.size for x in IXO)
+pd_=p+sum(np.concatenate(DV[k])*v for k,v in DEF.items() if k in DV); It=np.concatenate(IXO).reshape(-1,3); mt=m[It[:,0]]; bo=BVHTree.FromPolygons(pd_.tolist(),It[(mt!=8)&(mt!=7)].tolist()); bp_=BVHTree.FromPolygons(pd_.tolist(),It[(mt==0)].tolist()); ri=np.random.default_rng(1); R_=ri.normal(size=(40,3)); R_/=np.linalg.norm(R_,axis=1)[:,None]
+nd=np.zeros_like(pd_); f_=np.cross(pd_[It[:,1]]-pd_[It[:,0]],pd_[It[:,2]]-pd_[It[:,0]]); [np.add.at(nd,It[:,e],f_) for e in range(3)]; nd/=np.maximum(np.linalg.norm(nd,axis=1),1e-12)[:,None]
+for q in np.flatnonzero(np.isin(m,(0,1,4,5))):
+    nn=nd[q]; o0=Vector(pd_[q]+nn*.0007); c0_=0; far=.055 if m[q]==0 else .11
+    for r_ in R_:
+        d_=r_+nn; l_=math.sqrt(d_@d_)
+        if l_<1e-3: continue
+        h_=(bp_ if m[q]==0 and pd_[q][2]>1.25 else bo).ray_cast(o0,Vector(d_/l_),far)
+        if h_[0] is not None: c0_+=1-(h_[3]/far)**.7*.85
+    o[q]=max(.12,1-c0_/len(R_)*1.15)
+print('oclusion media',o[m==0].mean().round(3),o[m==0].min().round(3))
 # puntos ordenados: juntos los que comparten barras ya lo estan por pieza
-rec=np.zeros(len(p),dtype=[('p','<i2',3),('m','u1'),('s','u1'),('n','i1',3),('o','i1'),('u','<i2',2),('j','u1',4),('w','u1',4),('c','u1',4)]); rec['p']=np.round(p*14000); rec['m']=m; rec['s']=np.round(np.clip(s,0,1)*255); rec['n']=np.round(np.clip(n,-1,1)*127); rec['o']=np.round(np.clip(o,0,1)*127); rec['u']=np.clip(np.round(u*16000),-32767,32767); j=np.argsort(-w,1)[:,:4]; ww=np.take_along_axis(w,j,1); ww/=ww.sum(1)[:,None]; wi=np.round(ww*255).astype(int); wi[:,0]+=255-wi.sum(1); rec['j']=np.where(wi>0,j,0); rec['w']=wi; rec['c']=np.round(np.clip(c,0,255))
+rec=np.zeros(len(p),dtype=[('p','<i2',3),('m','u1'),('s','u1'),('n','i1',3),('o','i1'),('u','<i2',2),('j','u1',4),('w','u1',4),('c','u1',4)]); rec['p']=np.round(p*14000); rec['m']=m; rec['s']=np.round(np.clip(s,0,1)*255); rec['n']=np.round(np.clip(n,-1,1)*127); rec['o']=np.round(np.clip(o,0,1)*127); rec['u']=np.clip(np.round(u*16000),-32767,32767); j=np.argsort(-w,1)[:,:4]; ww=np.take_along_axis(w,j,1); ww/=ww.sum(1)[:,None]; wi=np.round(ww*255).astype(int); wi[:,0]+=255-wi.sum(1); rec['j']=np.where(wi>0,j,0); rec['w']=wi; hp=np.flatnonzero(m==9); assert (wi[hp][:,2:]==0).all(); rec['j'][hp,2]=GRUPO[:,0]; rec['j'][hp,3]=GRUPO[:,1]; rec['w'][hp,2]=GRUPO[:,2]; rec['c']=np.round(np.clip(c,0,255))
 out=bytearray(b'ELL2'+struct.pack('<IIII',len(p),I.size,OP,len(TODO)+0)); out+=rec.tobytes()+I.tobytes(); out+=b'\0'*(-len(out)%4); info=[]
 for k,_ in TODO:
     d=np.concatenate(DV[k]); mx=np.abs(d).max(); q=np.round(d/ (mx/32000 if mx>0 else 1)).astype('<i2'); on=np.abs(d).max(1)>4e-5; e=np.flatnonzero(np.diff(np.r_[0,on.astype(int),0])); tr=[]

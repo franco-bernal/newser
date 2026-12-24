@@ -2,7 +2,7 @@
 
 Taller de personajes 3D en el navegador: barras de rostro y cuerpo, colores, gestos, poses, vistas (color, gris, malla, huesos), modelos guardados y JSON. Motor propio, sin bibliotecas: TypeScript y WebGL2. En línea en `/newser` de la web personal (pide sesión).
 
-- `web/`: el programa. `modelo.ts` (lee el modelo y aplica las barras), `sombra.ts` (sombreadores), `poses.ts`, `newser.ts` (pantalla y dibujo), `datos/ella.nws` (modelo comprimido).
+- `web/`: el programa. `modelo.ts` (lee el modelo y aplica las barras), `sombra.ts` (sombreadores), `poses.ts`, `fisica.ts` (pelo: 48 mechones madre de 10 nudos; falda: tela de 11 por 104 puntos; ambos chocan con cápsulas medidas en el cuerpo), `newser.ts` (pantalla y dibujo), `datos/ella.nws` (modelo comprimido).
 - `modelo/`: cómo se fabrica. `motor.py` define cada barra (`BARRAS`) y gesto (`GESTOS`); `hornea.py` arma ropa, pelo, ojos y barras; `fabrica.json` son los valores de fábrica (de -1 a 1). Rehacer: `modelo/hornea.sh`.
 - `prueba/`: servidor y capturas sin compilar. `publicar.sh` copia a la web.
 
