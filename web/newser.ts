@@ -1,7 +1,7 @@
 import FABRICA from "./barras.json";
 import { Fisica, GRUPOS, NUDOS } from "./fisica";
 import { gesticula, HUESOS, moldea, trae, type Modelo } from "./modelo";
-import { arma, lineas, POSES } from "./poses";
+import { arma, contorno, lineas, POSES } from "./poses";
 import { F_FIGURA, F_LINEA, F_MALLA, F_PISO, V_FIGURA, V_LINEA, V_PISO } from "./sombra";
 
 type Estado = { barras: Record<string, number>; colores: Record<string, string> };
@@ -11,6 +11,7 @@ const COLORES: [string, string, string[]][] = [["piel", "Piel", ["#e6b69c", "#f1
 /** Todas las filas de la pantalla: las que mueven la forma y las que solo cambian el aspecto (de 0 a 100). */
 const FILAS: [string, string, string, number, number][] = BARRAS.flatMap((b, i) => (b[1] === "Cuerpo" && BARRAS[i - 1][1] !== "Cuerpo" ? [...ASPECTO.map(([n, e]): [string, string, string, number, number] => [n, "Piel y maquillaje", e, 0, 1]), b] : [b]));
 const PISO: Record<string, number> = Object.fromEntries(FILAS.map((b) => [b[0], Math.round(b[3] * 100)])), TECHO: Record<string, number> = Object.fromEntries(FILAS.map((b) => [b[0], Math.round(b[4] * 100)]));
+const CURVA = 1.9, aValor = (n: string, p: number) => Math.round(p < 0 ? PISO[n] * (-p / 1000) ** CURVA : TECHO[n] * (p / 1000) ** CURVA), aLugar = (n: string, v: number) => Math.round(v < 0 ? -1000 * (v / PISO[n]) ** (1 / CURVA) : 1000 * (v / TECHO[n]) ** (1 / CURVA));
 const deFabrica = (): Estado => ({ barras: Object.fromEntries(FILAS.map(([n]) => [n, Math.round(((FABRICA.fabrica as Record<string, number>)[n] ?? ASPECTO.find((a) => a[0] === n)?.[2] ?? 0) * 100)])), colores: { ...Object.fromEntries(COLORES.map(([n, , v]) => [n, v[0]])), ...((FABRICA as { colores?: Record<string, string> }).colores ?? {}) } });
 const CLAVE = "newser-ella-2", ANTES = "newser-ella-1", MODELOS = "newser-modelos-1";
 const limpia = (d: unknown): Estado => {
@@ -27,7 +28,7 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 	zona.innerHTML = `
 	<div class="nw-vista"><canvas></canvas><header><button data-a="salir" aria-label="Volver">Newser</button><div><button data-a="deshacer" disabled>Deshacer</button><button data-a="solo">Solo ver</button></div></header><div class="nw-quita"><button data-q="1" aria-pressed="true">Falda</button><button data-q="2" aria-pressed="true">Pelo</button></div><p class="nw-aviso" role="status">Cargando el modelo…</p></div>
 	<section class="nw-panel" aria-label="Controles"><nav role="tablist">${hojas.map((h, i) => `<button role="tab" data-h="${i}" aria-selected="${i === 0}">${h}</button>`).join("")}</nav><div class="nw-hojas">
-	${grupos.map((g, i) => `<div data-hoja="${i}"${i ? " hidden" : ""}>${FILAS.filter((b) => b[1] === g).map(([n, , e]) => `<label class="nw-fila"><span>${e}</span><output></output><input type="range" min="${PISO[n]}" max="${TECHO[n]}" step="1" data-b="${n}"></label>`).join("")}</div>`).join("")}
+	${grupos.map((g, i) => `<div data-hoja="${i}"${i ? " hidden" : ""}>${FILAS.filter((b) => b[1] === g).map(([n, , e]) => `<label class="nw-fila"><span>${e}</span><output></output><input type="range" min="${PISO[n] < 0 ? -1000 : 0}" max="1000" step="1" data-b="${n}"></label>`).join("")}</div>`).join("")}
 	<div data-hoja="${grupos.length}" hidden>${COLORES.map(([n, e, v]) => `<div class="nw-fila nw-color"><span>${e}</span><div>${v.map((c) => `<button data-c="${n}" data-v="${c}" style="--c:${c}" aria-label="${e} ${c}"></button>`).join("")}<input type="color" data-ci="${n}" aria-label="${e}, otro color"></div></div>`).join("")}</div>
 	<div data-hoja="${grupos.length + 1}" hidden>${GESTOS.map(([n, e]) => `<label class="nw-fila"><span>${e}</span><output></output><input type="range" min="0" max="100" step="1" data-g="${n}"></label>`).join("")}<div class="nw-botones"><button data-a="ronda" aria-pressed="false">Mostrar todos seguidos</button><button data-a="sin-gesto">Cara tranquila</button></div></div>
 	<div data-hoja="${grupos.length + 2}" hidden><div class="nw-botones">${POSES.map((p, i) => `<button data-p="${i}" aria-pressed="${i === 0}">${p.etiqueta}</button>`).join("")}</div><label class="nw-fila"><span>Viento</span><output>0</output><input type="range" min="0" max="100" step="1" value="0" style="--v:0%" data-w="1"></label></div>
@@ -62,8 +63,9 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 	marco.addEventListener("pointerdown", baja); marco.addEventListener("pointermove", mueve); marco.addEventListener("pointerup", sube); marco.addEventListener("pointercancel", sube); marco.addEventListener("wheel", rueda, { passive: false }); marco.addEventListener("contextmenu", (e) => e.preventDefault());
 
 	// ── controles ──
+	const llena = (i: HTMLInputElement) => ((+i.value - +i.min) / (+i.max - +i.min)) * 100;
 	const pinta = () => {
-		zona.querySelectorAll<HTMLInputElement>("input[data-b]").forEach((i) => { const v = est.barras[i.dataset.b!]; i.value = String(v); i.style.setProperty("--v", `${((v - PISO[i.dataset.b!]) / (TECHO[i.dataset.b!] - PISO[i.dataset.b!])) * 100}%`); (i.previousElementSibling as HTMLOutputElement).value = String(v); });
+		zona.querySelectorAll<HTMLInputElement>("input[data-b]").forEach((i) => { const n = i.dataset.b!, v = est.barras[n]; i.value = String(aLugar(n, v)); i.style.setProperty("--v", `${llena(i)}%`); (i.previousElementSibling as HTMLOutputElement).value = String(v); });
 		zona.querySelectorAll<HTMLInputElement>("input[data-ci]").forEach((i) => { i.value = est.colores[i.dataset.ci!]; });
 		zona.querySelectorAll<HTMLElement>("button[data-c]").forEach((b) => b.setAttribute("aria-pressed", String(est.colores[b.dataset.c!] === b.dataset.v)));
 	};
@@ -91,7 +93,7 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 	const toca = (e: MouseEvent) => {
 		const b = (e.target as HTMLElement).closest<HTMLElement>("button"); if (!b) return; const d = b.dataset;
 		if (d.h) { const h = +d.h; zona.querySelectorAll("[role=tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b))); zona.querySelectorAll<HTMLElement>("[data-hoja]").forEach((x) => { x.hidden = +x.dataset.hoja! !== h; }); de(".nw-hojas").scrollTop = 0; b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); const g = hojas[h]; if (g === "Cuerpo") encuadra("medio"); else if (g === "Brazos y piernas" || g === "Poses" || g === "Modelos") encuadra("entero"); else if (g === "Gestos" || (h < grupos.length && g !== "Vista")) encuadra("cara"); }
-		else if (d.q) { sin ^= +d.q; b.setAttribute("aria-pressed", String(!(sin & +d.q))); }
+		else if (d.q) { sin ^= +d.q; if (m) contorno(m, !(sin & 1)); b.setAttribute("aria-pressed", String(!(sin & +d.q))); }
 		else if (d.abre) { const f = leeM()[+d.abre]; if (f) { pon(structuredClone(f.est)); nombre.value = f.nombre; di(`${f.nombre} abierto`); } }
 		else if (d.borra) { const i = +d.borra; if (borrado?.i === i && Date.now() - borrado.t < 4000) { const l = leeM(); l.splice(i, 1); borrado = null; ponM(l); } else { borrado = { i, t: Date.now() }; b.textContent = "¿Borrar?"; setTimeout(() => { if (b.isConnected) b.textContent = "Borrar"; }, 4000); } }
 		else if (d.c) { est.colores[d.c] = d.v!; pinta(); guarda(); }
@@ -109,7 +111,7 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 	};
 	const vuelve = (e: Event) => { const o = e.target as HTMLElement, i = o.nextElementSibling as HTMLInputElement | null; if (o.tagName !== "OUTPUT" || !i?.dataset.b) return; e.preventDefault(); est.barras[i.dataset.b] = deFabrica().barras[i.dataset.b]; sucio = true; pinta(); guarda(); };
 	zona.addEventListener("click", vuelve);
-	const escribe = (e: Event) => { const i = e.target as HTMLInputElement, d = i.dataset; if (d.b) { est.barras[d.b] = +i.value; i.style.setProperty("--v", `${((+i.value - PISO[d.b]) / (TECHO[d.b] - PISO[d.b])) * 100}%`); (i.previousElementSibling as HTMLOutputElement).value = i.value; if (!d.b.startsWith("a_")) sucio = true; } else if (d.w) { viento = +i.value / 100 * 5; i.style.setProperty("--v", `${i.value}%`); (i.previousElementSibling as HTMLOutputElement).value = i.value; } else if (d.g) { deja(); vaG[d.g] = +i.value / 100; pintaG(); } else if (d.ci) { est.colores[d.ci] = i.value; pinta(); } };
+	const escribe = (e: Event) => { const i = e.target as HTMLInputElement, d = i.dataset; if (d.b) { const v = aValor(d.b, +i.value); est.barras[d.b] = v; i.style.setProperty("--v", `${llena(i)}%`); (i.previousElementSibling as HTMLOutputElement).value = String(v); if (!d.b.startsWith("a_")) sucio = true; } else if (d.w) { viento = +i.value / 100 * 5; i.style.setProperty("--v", `${i.value}%`); (i.previousElementSibling as HTMLOutputElement).value = i.value; } else if (d.g) { deja(); vaG[d.g] = +i.value / 100; pintaG(); } else if (d.ci) { est.colores[d.ci] = i.value; pinta(); } };
 	zona.addEventListener("click", toca); zona.addEventListener("input", escribe); zona.addEventListener("change", guarda); pinta(); pintaG(); listaM();
 
 	// ── dibujo ──
@@ -138,9 +140,9 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 		parp -= dt; if (parp < 0) { parpK += dt / 0.20; if (parpK >= 1) { parpK = 0; parp = 2 + Math.random() * 3.5; } }
 		let mov = sucio; for (const n in gesto) { const d = vaG[n] - gesto[n]; if (Math.abs(d) > 0.002) { gesto[n] += d * (1 - Math.exp(-dt * 11)); mov = true; } else if (d) { gesto[n] = vaG[n]; mov = true; } }
 		const cierra = Math.max(gesto.cierra, parpK > 0 ? Math.sin(parpK * Math.PI) : 0); if (cierra !== antes) { mov = true; antes = cierra; }
-		if (mov) { if (sucio) moldea(m, Object.fromEntries(Object.entries(est.barras).map(([n, v]) => [n, v / 100]))); const g: Record<string, number> = {}; for (const n in gesto) g[`g_${n}`] = n === "cierra" ? cierra * (1 + 0.0022 * est.barras.ojo_tamano) * (1 + 0.0032 * est.barras.ojo_apertura) * 1.14 : gesto[n]; gesticula(m, g, sucio); if (sucio) fis?.prepara(); sucio = false; gl.bindBuffer(gl.ARRAY_BUFFER, bPos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.pos); gl.bindBuffer(gl.ARRAY_BUFFER, bNor); gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.normal); }
+		if (mov) { if (sucio) moldea(m, Object.fromEntries(Object.entries(est.barras).map(([n, v]) => [n, v / 100]))); const g: Record<string, number> = {}; for (const n in gesto) g[`g_${n}`] = n === "cierra" ? cierra * (1 + 0.0022 * est.barras.ojo_tamano) * (1 + 0.0032 * est.barras.ojo_apertura) * 1.14 : gesto[n]; gesticula(m, g, sucio); if (sucio) { fis?.prepara(); contorno(m, !(sin & 1)); } sucio = false; gl.bindBuffer(gl.ARRAY_BUFFER, bPos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.pos); gl.bindBuffer(gl.ARRAY_BUFFER, bNor); gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.normal); }
 		if (!dedos.size) { giro += impulso * dt; impulso *= Math.exp(-dt * 2.6); }
-		arma(m.piv, pose, reloj, dt, H); const cg = Math.cos(giro), sg = Math.sin(giro);
+		arma(m, pose, reloj, dt, H); const cg = Math.cos(giro), sg = Math.sin(giro);
 		for (let h = 0; h < HUESOS; h++) for (let c = 0; c < 4; c++) { const a = H[h * 12 + c], b = H[h * 12 + 4 + c]; H[h * 12 + c] = cg * a - sg * b; H[h * 12 + 4 + c] = sg * a + cg * b; }
 		if (fis) { fis.paso(dt, reloj, H, viento); gl.bindBuffer(gl.ARRAY_BUFFER, bPos); gl.bufferSubData(gl.ARRAY_BUFFER, fis.ini * 12, fis.falda); gl.bindBuffer(gl.ARRAY_BUFFER, bNor); gl.bufferSubData(gl.ARRAY_BUFFER, fis.ini * 4, fis.normal); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tPelo); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NUDOS, GRUPOS, gl.RGBA, gl.FLOAT, fis.corre); }
 	};
@@ -164,7 +166,7 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 	};
 	const ciclo = (t: number) => { if (!vivo) return; cuadro = requestAnimationFrame(ciclo); const dt = Math.min(0.05, (t - t0) / 1000 || 0.016); t0 = t; medido.push(dt); if (medido.length >= 90) { const o = medido.sort((a, b) => a - b)[45]; if (o > 0.0195 && calidad > 0.55) calidad = Math.max(0.55, calidad * 0.88); else if (o < 0.0172 && calidad < 1 && subidas < 2) { calidad = Math.min(1, calidad * 1.08); subidas++; } zona.dataset.cuadros = String(Math.round(1 / o)); medido = []; } avanza(dt); dibuja(); };
 	encuadra("cara");
-	const URL_ = "/newser/ella.nws?v=a1dc871a";
-	trae(URL_, [...BARRAS.map((b) => b[0]), ...GESTOS.map((g) => `g_${g[0]}`)]).then((o) => { if (!vivo) return; m = o; fis = new Fisica(o); monta(o); aviso.textContent = ""; zona.dataset.listo = "1"; if (op.prueba) op.prueba({ avanza, dibuja, cam, va, est, vaG, pose: (i: number) => { pose = i; }, vista: (i: number) => { vista = i; }, gira: (x: number) => { giro = x; impulso = 0; }, lanza: (x: number) => { impulso = x; }, sopla: (x: number) => { viento = x; }, sin: (x: number) => { sin = x; }, calidad: (x: number) => { calidad = x; }, pinta: (v: Record<string, number>, c?: Record<string, string>) => { Object.assign(est.barras, v); Object.assign(est.colores, c ?? {}); sucio = true; }, fis, m: o }); else cuadro = requestAnimationFrame(ciclo); }, (e) => { console.error(e); aviso.textContent = "No se pudo cargar el modelo. Revisa la conexión y recarga la página."; });
+	const URL_ = "/newser/ella.nws?v=568eec73";
+	trae(URL_, [...BARRAS.map((b) => b[0]), ...GESTOS.map((g) => `g_${g[0]}`)]).then((o) => { if (!vivo) return; m = o; fis = new Fisica(o); monta(o); aviso.textContent = ""; zona.dataset.listo = "1"; if (op.prueba) op.prueba({ avanza, dibuja, cam, va, est, vaG, pose: (i: number) => { pose = i; }, vista: (i: number) => { vista = i; }, gira: (x: number) => { giro = x; impulso = 0; }, lanza: (x: number) => { impulso = x; }, sopla: (x: number) => { viento = x; }, sin: (x: number) => { sin = x; if (m) contorno(m, !(sin & 1)); }, calidad: (x: number) => { calidad = x; }, pinta: (v: Record<string, number>, c?: Record<string, string>) => { Object.assign(est.barras, v); Object.assign(est.colores, c ?? {}); sucio = true; }, fis, m: o }); else cuadro = requestAnimationFrame(ciclo); }, (e) => { console.error(e); aviso.textContent = "No se pudo cargar el modelo. Revisa la conexión y recarga la página."; });
 	return () => { vivo = false; cancelAnimationFrame(cuadro); gl.getExtension("WEBGL_lose_context")?.loseContext(); zona.innerHTML = ""; };
 }

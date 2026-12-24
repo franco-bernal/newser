@@ -85,24 +85,13 @@ N=[ # id, grupo, etiqueta, funcion, minimo
 GR={'cara_ancho':'General','cara_largo':'General','frente':'Frente','pomulos':'Mejillas','mejillas':'Mejillas','mandibula':'Mandíbula y mentón','menton_ancho':'Mandíbula y mentón','menton_largo':'Mandíbula y mentón','menton_adelante':'Mandíbula y mentón','papada':'Mandíbula y mentón'}
 ORDEN=['General','Frente','Cejas','Ojos','Nariz','Mejillas','Boca','Mandíbula y mentón','Orejas','Piel y maquillaje','Cuerpo','Brazos y piernas']
 MINIMO={n:m for n,_,_,_,m in N}
-# Tope de cada barra (1 = lo que antes era 100). Donde no se dice nada, el rostro busca hasta 4.
-# limites() baja el tope hasta donde la piel empieza a doblarse. Cabeza y piernas no llegan a proporciones de niña.
-TOPE={'busto':(-1.7,1.9),'cintura':(-2.2,4),'cadera':(-3,2),'gluteos':(-2.8,2.2),'gluteos_alto':(-2,2),'torso':(-3,4),'hombros':(-2.4,4),'brazos':(-2.8,5),'cuello_grueso':(-3,4),'cuello_largo':(-2.2,4),'manos':(-2.4,3),'pies':(-2,3),'muslos':(-3.2,4),'pantorrillas':(-3.2,4),'piernas_largo':(-1,3),'cabeza':(-2.4,1),
-'ojo_tamano':(-2.4,1.8),'ojo_apertura':(-2.2,2),'oreja_punta':(-.8,3),'oreja_tamano':(-2.4,4),'oreja_abre':(-1.5,2.5),'oreja_gira':(-3,3),'doble_parpado':(0,2.5),'ceja_grosor':(-2,4),'ceja_altura':(-2.5,3)}
-def limites(CD,DC,DEF,F):
-    a,b,c=CD[F[:,0]],CD[F[:,1]],CD[F[:,2]]; N0=np.cross(b-a,c-a); r={}
-    ar=np.linalg.norm(N0,axis=1); ok=ar>1e-9
-    for n,_,_,_ in M.BARRAS:
-        m0=MINIMO.get(n,-1); lo,hi=TOPE.get(n,(-4. if m0 else 0.,4.)); lo=0. if m0==0 else lo; D=DC[n]; mv=np.abs(D[F]).max((1,2))>2e-5; mv&=ok; f=F[mv]; n0=N0[mv]; base=DEF.get(n,0); s=[]
-        for t in (lo,hi):
-            k=t
-            while abs(k)>1.0 and len(f):
-                X=CD[f]+D[f]*(k-base); q=np.cross(X[:,1]-X[:,0],X[:,2]-X[:,0]); mal=((q*n0).sum(1)<0).sum()
-                if mal<=max(4,(.10 if 'oreja' in n else .02)*len(f)): break
-                k*=.93
-            s.append(round(k,1))
-        r[n]=s
-    return r
+# Recorrido de cada barra (1 = lo que antes era 100). Libre: de -6 a 6 aunque la piel se doble (pedido de Franco, 2026-12-24).
+# Solo se acorta donde el tramo se daría vuelta (grosor bajo cero), en lo que lleva a proporciones de niña (cabeza grande, piernas cortas)
+# y en el máximo de pecho, cadera y glúteos.
+LIBRE=6.
+TOPE={'busto':(-1.7,1.9),'cadera':(-5,2),'gluteos':(-4,2.2),'gluteos_alto':(-4,2),'cabeza':(-6,1),'piernas_largo':(-1,6),'brazos':(-5,6),'muslos':(-6,6),'pantorrillas':(-6,6),'cintura':(-5,6),'cuello_grueso':(-5,6),'hombros':(-5,6),'cuello_largo':(-3,6),'ojo_tamano':(-4,4),'doble_parpado':(0,6),'ceja_grosor':(-4,6)}
+def limites():
+    return {n:list(TOPE.get(n,(0. if MINIMO.get(n,-1)==0 else -LIBRE,LIBRE))) for n,_,_,_ in M.BARRAS}
 # las de color y piel las resuelve el sombreador: aqui solo el nombre y su valor de fabrica (0 a 1)
 ASPECTO=[('a_poros','Poros',.5),('a_brillo','Brillo de la piel',.35),('a_pecas','Pecas',0),('a_ojeras','Ojeras',.15),('a_rubor','Rubor',.5),('a_sombra','Sombra de ojos',.5),('a_labial','Intensidad del labial',.85),('a_labbrillo','Brillo de los labios',.5),('a_iris','Tamaño del iris',.5),('a_pupila','Tamaño de la pupila',.5),('a_pelobrillo','Brillo del pelo',.5),('a_raiz','Raíz oscura del pelo',0)]
 _vieja=M._ceja

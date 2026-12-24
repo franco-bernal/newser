@@ -12,6 +12,6 @@ Taller de personajes 3D en el navegador: barras de rostro y cuerpo, colores, ges
 
 **Origen:** la malla base es «Human Base Meshes» 1.4.1 de Blender Studio, dominio público (CC0). No se usa nada de MetaHuman, Humanoit, MakeHuman ni GNM.
 
-**Límites:** cada barra va de `TOPE` (en `modelo/barras2.py`) hacia adentro hasta donde la piel empieza a doblarse (`limites`, se calcula solo). Persona adulta y siempre con el traje: cabeza y piernas no llegan a proporciones de niña, y pecho, cadera y glúteos llegan a tallas grandes pero humanas. El JSON se recorta a esos límites.
+**Límites:** las barras son libres (de -600 a 600) aunque la piel se doble; se acortan solo donde un tramo tendría grosor bajo cero. Se mantienen tres topes a propósito, en `TOPE` (`modelo/barras2.py`): cabeza grande y piernas cortas (proporciones de niña) y el máximo de pecho, cadera y glúteos. Siempre con el traje puesto. El JSON se recorta a esos valores. Los brazos se abren solos para no atravesar el cuerpo ni la falda (`contorno` en `poses.ts`).
 
 **Pendiente:** llevar el personaje terminado a Spark sin las barras (solo la forma final), piel con más detalle, ropa propia, armadura y espada.

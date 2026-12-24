@@ -1,5 +1,5 @@
 /** Poses en grados por hueso [x, y, z], en ejes del mundo: x su izquierda, y atrás, z arriba. */
-import { HUESOS } from "./modelo";
+import { HUESOS, type Modelo } from "./modelo";
 export type Mat = Float32Array;
 const PADRE = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 0, 10, 11, 12, 3, 14, 15, 16, 0, 18, 19, 20];
 export const NOMBRES = ["pelvis", "lumbar", "torax", "pecho", "cuello", "cabeza", ...["R", "L"].flatMap((s) => ["clav", "brazo", "ante", "mano", "muslo", "pierna", "pie", "dedos"].map((x) => x + s))];
@@ -27,18 +27,54 @@ function giro([x, y, z]: number[]): number[] {
 	return [C * B, C * b * a - c * A, C * b * A + c * a, c * B, c * b * a + C * A, c * b * A - C * a, -b, B * a, B * A];
 }
 const actual = new Float32Array(HUESOS * 3);
+
+// ── los brazos no atraviesan el cuerpo ni la falda ──
+const ALTOS = 48, VUELTA = 32, Z0 = 0.55, Z1 = 1.40, borde = new Float32Array(ALTOS * VUELTA), abre = [0, 0], puntos: number[][] = [[], []];
+/** Mide el contorno del cuerpo (con o sin falda) y elige puntos de cada antebrazo y mano para vigilarlos. */
+export function contorno(m: Modelo, falda: boolean) {
+	const p = m.forma, c = m.crudo, cx = m.piv[0], cy = m.piv[1], sube = m.piv[2] - m.piv0[2];
+	borde.fill(0); puntos[0].length = puntos[1].length = 0;
+	for (let i = 0; i < m.puntos; i++) {
+		const o = i * 28, mt = c[o + 6], h = c[o + 16];
+		if (mt === 9 || mt === 7 || mt === 8 || mt === 10) continue;
+		const lado = h === 8 || h === 9 ? 0 : h === 16 || h === 17 ? 1 : -1;
+		if (lado >= 0) { if (i % (mt === 0 ? 17 : 7) === 0) puntos[lado].push(i); continue; }
+		if (h === 7 || h === 15 || h === 6 || h === 14 || h === 5 || h === 4 || ((mt === 3 || mt === 11) && !falda)) continue;
+		const f = ((p[i * 3 + 2] - sube - Z0) / (Z1 - Z0)) * ALTOS; if (f < 0 || f >= ALTOS) continue;
+		const dx = p[i * 3] - cx, dy = p[i * 3 + 1] - cy, r = Math.hypot(dx, dy), a = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * VUELTA) % VUELTA;
+		for (let z = -1; z <= 1; z++) for (let g = -1; g <= 1; g++) { const y = Math.floor(f) + z; if (y < 0 || y >= ALTOS) continue; const q = y * VUELTA + ((a + g + VUELTA) % VUELTA); if (r > borde[q]) borde[q] = r; }
+	}
+}
+/** Cuánto le falta al brazo para salir del cuerpo, en radianes. */
+function mete(m: Modelo, lado: number, H: Float32Array): number {
+	const p = m.forma, c = m.crudo, sube = m.piv[2] - m.piv0[2], hb = lado ? 15 : 7; let peor = 0;
+	const sx = H[hb * 12] * m.piv[hb * 3] + H[hb * 12 + 1] * m.piv[hb * 3 + 1] + H[hb * 12 + 2] * m.piv[hb * 3 + 2] + H[hb * 12 + 3], sz = H[hb * 12 + 8] * m.piv[hb * 3] + H[hb * 12 + 9] * m.piv[hb * 3 + 1] + H[hb * 12 + 10] * m.piv[hb * 3 + 2] + H[hb * 12 + 11];
+	for (const i of puntos[lado]) {
+		const o = c[i * 28 + 16] * 12, x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], w = [0, 4, 8].map((f) => H[o + f] * x + H[o + f + 1] * y + H[o + f + 2] * z + H[o + f + 3]);
+		// de vuelta al espacio de la pelvis en reposo
+		const a = w[0] - H[3], b = w[1] - H[7], d = w[2] - H[11], qx = H[0] * a + H[4] * b + H[8] * d - m.piv[0], qy = H[1] * a + H[5] * b + H[9] * d - m.piv[1], qz = H[2] * a + H[6] * b + H[10] * d - sube, f = Math.floor(((qz - Z0) / (Z1 - Z0)) * ALTOS); if (f < 0 || f >= ALTOS) continue;
+		const g = Math.floor(((Math.atan2(qy, qx) + Math.PI) / (2 * Math.PI)) * VUELTA) % VUELTA, falta = borde[f * VUELTA + g] + 0.008 - Math.hypot(qx, qy); if (falta > 0) peor = Math.max(peor, falta / Math.max(0.22, Math.hypot(w[0] - sx, w[2] - sz)));
+	}
+	return peor;
+}
+
 /** Escribe 22 matrices de 3×4 (por filas) en `sal`. Va suavemente hacia la pose pedida. */
-export function arma(piv: Float32Array, i: number, t: number, dt: number, sal: Float32Array) {
+export function arma(m: Modelo, i: number, t: number, dt: number, sal: Float32Array) {
+	const piv = m.piv;
 	const P = POSES[i], p: Pose = { ...P.pose };
 	P.mueve?.(t, p);
 	const res = Math.sin(t * 1.35), k = 1 - Math.exp(-dt * (P.id === "camina" ? 14 : 7));
 	for (let h = 0; h < HUESOS; h++) { const a = p[NOMBRES[h]] ?? [0, 0, 0]; for (let e = 0; e < 3; e++) actual[h * 3 + e] += (a[e] + (e === 0 && h === ID.torax ? 0.6 * res : 0) - actual[h * 3 + e]) * k; }
-	for (let h = 0; h < HUESOS; h++) {
-		const r = giro([actual[h * 3], actual[h * 3 + 1], actual[h * 3 + 2]]), q = [piv[h * 3], piv[h * 3 + 1], piv[h * 3 + 2]], l = [0, 1, 2].map((f) => q[f] - r[f * 3] * q[0] - r[f * 3 + 1] * q[1] - r[f * 3 + 2] * q[2]);
-		const m = [r[0], r[1], r[2], l[0], r[3], r[4], r[5], l[1], r[6], r[7], r[8], l[2]], g = PADRE[h];
-		if (g < 0) sal.set(m, 0);
-		else for (let f = 0; f < 3; f++) for (let c = 0; c < 4; c++) sal[h * 12 + f * 4 + c] = sal[g * 12 + f * 4] * m[c] + sal[g * 12 + f * 4 + 1] * m[4 + c] + sal[g * 12 + f * 4 + 2] * m[8 + c] + (c === 3 ? sal[g * 12 + f * 4 + 3] : 0);
-	}
+	const pon = () => {
+		for (let h = 0; h < HUESOS; h++) {
+			const r = giro([actual[h * 3], actual[h * 3 + 1] + (h === 7 ? abre[0] : h === 15 ? -abre[1] : h === 9 ? -abre[0] * 0.85 : h === 17 ? abre[1] * 0.85 : 0), actual[h * 3 + 2]]), q = [piv[h * 3], piv[h * 3 + 1], piv[h * 3 + 2]], l = [0, 1, 2].map((f) => q[f] - r[f * 3] * q[0] - r[f * 3 + 1] * q[1] - r[f * 3 + 2] * q[2]);
+			const n = [r[0], r[1], r[2], l[0], r[3], r[4], r[5], l[1], r[6], r[7], r[8], l[2]], g = PADRE[h];
+			if (g < 0) sal.set(n, 0);
+			else for (let f = 0; f < 3; f++) for (let c = 0; c < 4; c++) sal[h * 12 + f * 4 + c] = sal[g * 12 + f * 4] * n[c] + sal[g * 12 + f * 4 + 1] * n[4 + c] + sal[g * 12 + f * 4 + 2] * n[8 + c] + (c === 3 ? sal[g * 12 + f * 4 + 3] : 0);
+		}
+	};
+	abre[0] = Math.max(0, abre[0] - dt * 14); abre[1] = Math.max(0, abre[1] - dt * 14);
+	for (let v = 0; v < 4; v++) { pon(); const a = mete(m, 0, sal), b = mete(m, 1, sal); if (a < 0.004 && b < 0.004) break; abre[0] = Math.min(75, abre[0] + a * 52); abre[1] = Math.min(75, abre[1] + b * 52); if (v === 3) pon(); }
 	// el pie más bajo toca el piso
 	let baja = 9;
 	for (const h of [13, 21]) baja = Math.min(baja, sal[h * 12 + 8] * piv[h * 3] + sal[h * 12 + 9] * piv[h * 3 + 1] + sal[h * 12 + 10] * piv[h * 3 + 2] + sal[h * 12 + 11] - piv[h * 3 + 2]);

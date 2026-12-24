@@ -11,17 +11,19 @@ M22=np.zeros((len(HU),22)); [M22.__setitem__((i,h22(h)),1) for i,h in enumerate(
 # ---- pose de reposo del juego (misma que esperan los pasos) ----
 def rot(e,g): e=np.array(e,float); e/=np.linalg.norm(e); a=np.radians(g); X=np.array([[0,-e[2],e[1]],[e[2],0,-e[0]],[-e[1],e[0],0]]); return np.eye(3)+np.sin(a)*X+(1-np.cos(a))*X@X
 def lleva(a,b): a=a/np.linalg.norm(a); b=b/np.linalg.norm(b); v=np.cross(a,b); n=np.linalg.norm(v); return np.eye(3) if n<1e-9 else rot(v,np.degrees(np.arctan2(n,a@b)))
-DIR={'brazo':(.0871,.0039,-.2019),'ante':(.0426,-.0422,-.2054),'mano':(.020,-.030,-.10),'muslo':(-.0060,.0099,-.4563),'pierna':(-.0035,.0100,-.4335)}
-G=[None]*len(HU); T=np.zeros((len(HU),3)); ax=M.B0-M.A0
+DIR={'brazo':(.0871,.0039,-.2019),'ante':(.0426,-.0422,-.2054),'mano':(-.006,-.020,-.10),'muslo':(-.0060,.0099,-.4563),'pierna':(-.0035,.0100,-.4335)}
+TW={'ante':20,'mano':46}; G=[None]*len(HU); T=np.zeros((len(HU),3)); ax=M.B0-M.A0
 for i,h in enumerate(HU):
     p=M.PA[i]; T[i]=M.A0[i] if p<0 else T[p]+G[p]@(M.A0[i]-M.A0[p]); b,s=h[:-1],1 if h[-1]=='L' else -1
-    if b in DIR: G[i]=lleva(ax[i],np.array(DIR[b])*[s,1,1])
+    if b in DIR:
+        d_=np.array(DIR[b])*[s,1,1]; G[i]=lleva(ax[i],d_)
+        if b in('ante','mano'): G[i]=rot(d_,s*TW[b])@G[i]
     elif b in('pie','dedos'): G[i]=rot((0,0,1),-7*s)
     elif b[:-1] in('indice','medio','anular','menique','pulgar'):
         S=h[-1]; L_=[M.B0[ix[d+'1'+S]]-M.A0[ix[d+'1'+S]] for d in('indice','medio','anular','menique')]; med=L_[1]/np.linalg.norm(L_[1]); tr=M.A0[ix['menique1'+S]]-M.A0[ix['indice1'+S]]; tr-=(tr@med)*med; tr/=np.linalg.norm(tr); nor=np.cross(med,tr)
         ej=np.mean([np.cross(M.B0[ix[d+'1'+S]]-M.A0[ix[d+'1'+S]],M.B0[ix[d+'3'+S]]-M.A0[ix[d+'3'+S]]) for d in('indice','medio','anular','menique')],0); ej/=np.linalg.norm(ej); d,k=b[:-1],int(b[-1])
-        if d=='pulgar': R=rot(np.cross(ax[ix['pulgar1'+S]],med),14) if k==1 else np.eye(3)
-        else: j=('indice','medio','anular','menique').index(d); f=L_[j]/np.linalg.norm(L_[j]); ab=np.degrees(np.arctan2(f@tr,f@med)); cl=10+4*j; R=rot(ej,cl)@rot(nor,-ab*.8) if k==1 else rot(ej,cl+6 if k==2 else cl*.6)
+        if d=='pulgar': R=rot(np.cross(ax[ix['pulgar1'+S]],med),22) if k==1 else np.eye(3)
+        else: j=('indice','medio','anular','menique').index(d); f=L_[j]/np.linalg.norm(L_[j]); ab=np.degrees(np.arctan2(f@tr,f@med)); cl=(5+2.5*j,9+2.5*j,5+1.5*j)[k-1]; R=rot(ej,cl)@lleva(f,med*.82+f*.18) if k==1 else rot(ej,cl)
         G[i]=G[p]@R
     else: G[i]=np.eye(3) if p<0 else G[p]
 G=np.array(G)
@@ -99,17 +101,18 @@ P=[];U=[];NN=[]; L=len(ang)+1
 for r,z in enumerate(zz):
     k=r/(FI-1)
     for j in range(L):
-        t,pl=ang[j%len(ang)]; t=t+(2*math.pi if j==len(ang) else 0); rr=R0[r][j%len(ang)]+.0008+.0052*min(1,k*5)+.034*k**1.2+pl*(.0004+.0110*k); P.append([ce_[0]+math.sin(t)*rr,ce_[1]-math.cos(t)*rr,z]); U.append([t/(2*math.pi)*1.0,(Zt-z)*1.05]); NN.append([math.sin(t),-math.cos(t),.25])
+        t,pl=ang[j%len(ang)]; t=t+(2*math.pi if j==len(ang) else 0); rr=R0[r][j%len(ang)]+.0048+.0022*min(1,k*4)+.034*k**1.2+pl*(.0004+.0110*k); P.append([ce_[0]+math.sin(t)*rr,ce_[1]-math.cos(t)*rr,z]); U.append([t/(2*math.pi)*1.0,(Zt-z)*1.05]); NN.append([math.sin(t),-math.cos(t),.25])
 P=np.array(P); Q=np.array([[r*L+j,(r+1)*L+j,(r+1)*L+j+1,r*L+j+1] for r in range(FI-1) for j in range(L-1)]); Nf=normales(P,Q); Nf*=np.sign((Nf*np.array(NN)).sum(1))[:,None]; Nf=Nf*.6+np.array(NN)*.4
 kk=np.clip((Zt-P[:,2])/(Zt-Zb),0,1); I,K=vecinos(np.c_[P[:,0]*.92,(P[:,1]+.02)*.92-.02,P[:,2]],kdd,10); okh=np.array([[TB[i] for i in r] for r in I]); K=K*okh+1e-9; K/=K.sum(1)[:,None]; D={k:trae(DC[k],I,K) for k in DC}
 # la falda sigue a la cadera: las barras de ancho se suavizan alrededor
 for k in D: X_=D[k].reshape(FI,L,3); X_=(np.roll(X_[:,:-1],1,1)+X_[:,:-1]+np.roll(X_[:,:-1],-1,1))/3; D[k]=np.concatenate([X_,X_[:,:1]],1).reshape(-1,3)
-Pb=P-sum(D[n]*v for n,v in DEF.items() if n in D); w=np.zeros((len(P),len(HU))); t_=M.ss(0,1,np.clip((.93-P[:,2])/.17,0,1)); e_=M.ss(0,1,np.clip((P[:,0]+.05)/.10,0,1)); w[:,ix['pelvis']]=1-t_; w[:,ix['musloL']]=t_*e_; w[:,ix['musloR']]=t_*(1-e_)
+Pb=P-sum(D[n]*v for n,v in DEF.items() if n in D); w=np.zeros((len(P),len(HU))); t_=M.ss(0,1,np.clip((.93-P[:,2])/.17,0,1)); e_=M.ss(0,1,np.clip((P[:,0]+.05)/.10,0,1)); wb=trae(W*(np.isin(np.arange(len(HU)),[ix[h] for h in ('pelvis','lumbar','torax')])[None]),I,K); wb/=np.maximum(wb.sum(1),1e-9)[:,None]; kb=np.clip(1-(Zt-P[:,2])/.08,0,1)[:,None]; w=wb*kb; w[:,ix['pelvis']]+=1-kb[:,0]; w*=(1-t_)[:,None]; w[:,ix['musloL']]+=t_*e_; w[:,ix['musloR']]+=t_*(1-e_)
 pon(Pb,Nf,np.array(U),w,np.array([255.]*4),3,D,tri(Q),s=t_*1.0,o=.62+.38*(np.array([a for _ in range(FI) for a in [p+1 for _,p in ang]+[1]])))
 P2=[];N2=[];NC=40
 for z,k in ((Zt+.017,.0012),(Zt+.015,.0046),(Zt-.016,.0062),(Zt-.018,.0040)):
-    for j in range(NC): t=2*math.pi*j/NC; rr=radio(t,z,.09,.010,.010)+k; P2.append([math.sin(t)*rr,ce_[1]-math.cos(t)*rr,z]); N2.append([math.sin(t),-math.cos(t),0])
-P2=np.array(P2); Q=np.array([[r*NC+j,(r+1)*NC+j,(r+1)*NC+(j+1)%NC,r*NC+(j+1)%NC] for r in range(3) for j in range(NC)]); I,K=vecinos(P2,kdd,10); D={k:trae(DC[k],I,K) for k in DC}; w=np.zeros((len(P2),len(HU))); w[:,ix['pelvis']]=1; pon(P2-sum(D[n]*v for n,v in DEF.items() if n in D),np.array(N2),P2[:,[0,2]]*3,w,np.array([40.,30,24,255]),11,D,tri(Q))
+    r1=np.array([radio(2*math.pi*j/NC,z,.12,.014,.014) for j in range(NC)]); r1=np.maximum(r1,np.maximum(np.roll(r1,1),np.roll(r1,-1))*.985); r1=(np.roll(r1,1)+2*r1+np.roll(r1,-1))/4
+    for j in range(NC): t=2*math.pi*j/NC; rr=r1[j]+k+.0022; P2.append([math.sin(t)*rr,ce_[1]-math.cos(t)*rr,z]); N2.append([math.sin(t),-math.cos(t),0])
+P2=np.array(P2); Q=np.array([[r*NC+j,(r+1)*NC+j,(r+1)*NC+(j+1)%NC,r*NC+(j+1)%NC] for r in range(3) for j in range(NC)]); I,K=vecinos(P2,kdd,10); D={k:trae(DC[k],I,K) for k in DC}; w=trae(W*(np.isin(np.arange(len(HU)),[ix[h] for h in ('pelvis','lumbar','torax')])[None]),I,K); w/=w.sum(1)[:,None]; pon(P2-sum(D[n]*v for n,v in DEF.items() if n in D),np.array(N2),P2[:,[0,2]]*3,w,np.array([40.,30,24,255]),11,D,tri(Q))
 # --- ojos ---
 wc=np.zeros((1,len(HU))); wc[0,ix['cabeza']]=1; cabz=[f for n,f in TODO if n=='cabeza'][0]; cll=[f for n,f in TODO if n=='cuello_largo'][0]
 for s in (1,-1):
@@ -244,6 +247,6 @@ for k,_ in TODO:
     if jq is not None: out+=jq.astype('<f4').tobytes()
     info.append((k,round(mx*1000,2),len(dat)))
 out+=JP.astype('<f4').tobytes(); open(SAL,'wb').write(out); print(info); print(len(p),'puntos',I.size//3,'triangulos',len(out),'bytes')
-LIMI=B2.limites(CD,{k:v for k,v in DC.items()},DEF,np.vstack([M.FA[:,[0,1,2]],M.FA[:,[0,2,3]]])); print('LIMITES',LIMI)
+LIMI=B2.limites()
 json.dump({"barras":[[n,g_,e,*LIMI[n]] for n,g_,e,_ in M.BARRAS],"aspecto":B2.ASPECTO,"gestos":[[n,e] for n,e,_ in M.GESTOS],"fabrica":DEF,"colores":json.load(open("/srv/taller3d/trabajo/editor/colores.json"))},open(BJ,'w'),ensure_ascii=False)
 open(RS,'w').write("//! Dónde se dobla cada hueso de Ella, en metros. Lo escribe herramientas/ella-propia/hornea.py.\npub const HUESOS: usize = 22;\n/// pelvis, lumbar, tórax, pecho, cuello, cabeza y por lado (derecha, izquierda): clavícula, brazo, antebrazo, mano, muslo, pierna, pie, dedos.\npub const PIV: [[f32; 3]; HUESOS] = ["+", ".join("["+", ".join("%.5f"%x for x in q)+"]" for q in JP)+"];\n"); print(np.c_[JP].round(3).tolist())
