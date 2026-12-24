@@ -2,7 +2,7 @@
 import sys; sys.path[:0]=['/srv/taller3d/trabajo/editor','/srv/taller3d/trabajo']
 import bpy,bmesh,numpy as np,json,struct,math
 from mathutils import Vector; from mathutils.bvhtree import BVHTree; from mathutils.kdtree import KDTree
-import motor as M; import pelo
+import motor as M; import pelo; import barras2 as B2
 SAL,RS,BJ=sys.argv[sys.argv.index('--')+1:][:3]; DEF=json.load(open('/srv/taller3d/trabajo/editor/fabrica.json')); C=M.C; HU=M.HU; ix=M.ix
 bpy.ops.wm.read_factory_settings(use_empty=True)
 NOM=["pelvis","lumbar","torax","pecho","cuello","cabeza"]+[x+s for s in "RL" for x in ("clav","brazo","ante","mano","muslo","pierna","pie","dedos")]; ID={n:i for i,n in enumerate(NOM)}
@@ -54,15 +54,15 @@ for s in 'LR': a=M.A0[ix['mano'+s]]; e=ax[ix['ante'+s]]/np.linalg.norm(ax[ix['an
 cor=np.clip(np.maximum(cue*(np.abs(C[:,0])<.14)-(np.abs(C[:,0])>=.14),np.maximum(*mu)),-1.9,1.9)
 ax_=np.abs(C[:,0])/.0246; LZ=1.4668; dz=C[:,2]-LZ; sup=.0092*(1-np.clip(ax_,0,1)**2.0)+.0002-.0013*np.exp(-(ax_/.16)**2); inf=.0106*(1-np.clip(ax_,0,1)**2.2); lab=np.minimum(np.minimum(sup-dz,dz+inf),(1.0-ax_)*.02)*300; lab=np.where(C[:,1]<-.120,np.clip(lab,-1.9,1.9),-1.9)
 gx=M.gau; rub=sum(gx(C,(s*.046,-.115,1.503),(.019,.05,.014)) for s in(1,-1))+.6*gx(C,(0,-.165,1.501),(.011,.015,.009)); som=sum(.8*gx(C,(s*.036,-.13,1.5440),(.016,.03,.0048))+.7*gx(C,(s*.0445,-.13,1.5305),(.008,.03,.0045)) for s in(1,-1))
-d=(CD-[0,-.03,1.535]); a_=np.abs(d[:,0]); lim=np.where(a_<.06,.064-.30*np.maximum(a_-.030,0),.055-1.6*(a_-.06)); cab=np.where(d[:,1]<-.045,M.ss(lim-.002,lim+.012,d[:,2]),M.ss(-.05,-.03,d[:,2])*(d[:,1]>.03)+M.ss(.02,.038,d[:,2])*(d[:,1]<=.03))*(C[:,2]>1.46)*(1-M._or)
-col=np.c_[np.clip(rub,0,1),np.clip(som,0,1),np.clip(cab,0,1),np.ones(len(C))]*255
+d=(CD-[0,-.03,1.535]); a_=np.abs(d[:,0]); lim=np.where(a_<.06,.064-.30*np.maximum(a_-.030,0)-.022*M.ss(.030,.056,a_),.033-1.6*(a_-.06)); cab=np.where(d[:,1]<-.045,M.ss(lim-.002,lim+.012,d[:,2]),M.ss(-.05,-.03,d[:,2])*(d[:,1]>.03)+M.ss(.02,.038,d[:,2])*(d[:,1]<=.03))*(C[:,2]>1.46)*(1-M._or)
+col=np.c_[np.clip(rub,0,1),np.clip(som,0,1),np.clip(cab,0,1),np.clip(sum(gx(C,(s*.0315,-.131,1.5200),(.0125,.02,.0050)) for s in(1,-1))+.5*sum(gx(C,(s*.022,-.128,1.5245),(.006,.02,.006)) for s in(1,-1)),0,1)]*255
 Nb=normales(C,M.FA); fn=M._or*0+1
 # --- cabeza y cuello (fina) ---
 ce=C[M.FA].mean(1); q=M.FA[(ce[:,2]>1.352)&(np.abs(ce[:,0])<.115)]; 
 q=q[~((np.abs(ce[(ce[:,2]>1.352)&(np.abs(ce[:,0])<.115)][:,0])<.03)&(np.isin(q,np.where((C[:,1]>-.118)&(C[:,2]>1.45)&(C[:,2]<1.485)&(np.abs(C[:,0])<.03)&(C[:,1]<-.09))[0]).any(1)))] if False else q
 us,Q=parte(q); pon(C[us],Nb[us],np.c_[cor,lab][us],W[us],col[us],0,{k:DC[k][us] for k in DC},tri(Q))
 # --- manos ---
-ma=np.maximum(*mu); c0=ma[M.F0].max(1); q=M.F0[c0>-.12]; us,Q=parte(q); pon(C[us],Nb[us],np.c_[cor,np.full(len(C),-1.9)][us],W[us],np.array([30,0,0,255.]),0,{k:DC[k][us] for k in DC},tri(Q))
+ma=np.maximum(*mu); c0=ma[M.F0].max(1); q=M.F0[c0>-.12]; us,Q=parte(q); pon(C[us],Nb[us],np.c_[cor,np.full(len(C),-1.9)][us],W[us],np.array([30,0,0,0.]),0,{k:DC[k][us] for k in DC},tri(Q))
 # --- traje: malla gruesa, apenas inflada y alisada ---
 S_=M.suave(C,10); wt=(M.ss(.55,.75,C[:,2])*fz('pelvis','lumbar','torax','pecho','musloL','musloR','clavL','clavR'))[:,None]; Ct=C*(1-wt)+S_*wt; Ct=Ct+Nb*.0016
 q=M.F0[(cor[M.F0].min(1)<.12)&(C[M.F0][:,:,2].max(1)>.27)]; us,Q=parte(q); pon(Ct[us],Nb[us],np.c_[cor,np.zeros(len(C))][us],W[us],np.array([255.,255,255,255]),1,{k:DC[k][us] for k in DC},tri(Q))
@@ -116,7 +116,7 @@ for s in (1,-1):
     o=M.OJO*[s,1,1]; NA,NB=28,13; P=[[0,-1,0]]
     for r in range(1,NB+1): b=r/NB*1.62; P+=[[math.sin(b)*math.sin(2*math.pi*j/NA),-math.cos(b),math.sin(b)*math.cos(2*math.pi*j/NA)] for j in range(NA)]
     N=np.array(P); P=N*M.RO; f=[(0,1+(j+1)%NA,1+j) for j in range(NA)]+[t for r in range(NB-1) for j in range(NA) for t in ((1+r*NA+j,1+r*NA+(j+1)%NA,1+(r+1)*NA+j),(1+r*NA+(j+1)%NA,1+(r+1)*NA+(j+1)%NA,1+(r+1)*NA+j))]
-    X=P+o; w=np.repeat(wc,len(X),0); D={'ojo_tamano':P*.22,'ojo_separacion':np.tile([s*.0035,0,0],(len(P),1)),'ojo_altura':np.tile([0,0,.0045],(len(P),1)),'cabeza':(X-[0,-.03,1.43])*.07,'cuello_largo':np.tile([0,0,.018],(len(P),1))}
+    X=P+o; w=np.repeat(wc,len(X),0); D={'ojo_fondo':np.tile([0,.0036,0],(len(P),1)),'ojo_tamano':P*.22,'ojo_separacion':np.tile([s*.0035,0,0],(len(P),1)),'ojo_altura':np.tile([0,0,.0045],(len(P),1)),'cabeza':(X-[0,-.03,1.43])*.07,'cuello_largo':np.tile([0,0,.018],(len(P),1))}
     sombra=1-.55*M.ss(.12,.62,N[:,2]); pon(X,N,.5+P[:,[0,2]]/.0063*.235,w,np.array([255.]*4),7,D,np.array(f),o=sombra)
 # --- pestanas y delineado: siguen al borde del parpado ---
 bv=BVHTree.FromPolygons(C.tolist(),M.FA.tolist())
@@ -144,7 +144,7 @@ for s in (1,-1):
         for i in range(n_):
             t=(i+rg.random()*.6)/n_*(len(b)-1); j=min(int(t),len(b)-2); p=b[j]+(b[j+1]-b[j])*(t-j); f_=t/(len(b)-1); up=np.array([0,0,1. if arr else -1.]); si=np.array([s*(f_-.35)*1.1,0,0]); fr=np.array([0,-1.,0]); l=lg*(.5+.6*f_)*(.85+.3*rg.random()); d1=fr+si*.6-up*.1; d2=fr*.35+si*.6+up*.95; k0=len(P); an=np.array([.00020,0,0])
             m_=p+d1*l*.45*.75+d2*l*.10; e__=p+d1*l*.5+d2*l*.5; P+=[p-an,p+an,m_-an*.7,m_+an*.7,e__]; RA+=[p]*5; F+=[(k0,k0+1,k0+2),(k0+1,k0+3,k0+2),(k0+2,k0+3,k0+4)]
-    P=np.array(P); RA=np.array(RA); D={n:f(RA) for n,f in TODO if n.startswith(('ojo_','g_')) or n in('parpado','cabeza','cuello_largo')}; pon(P,np.tile([0,-1.,.3],(len(P),1)),np.zeros((len(P),2)),np.repeat(wc,len(P),0),np.array([10.,8,8,255]),8,D,np.array(F))
+    P=np.array(P); RA=np.array(RA); D={n:f(RA) for n,f in TODO if n.startswith(('ojo_','g_')) or n in('parpado','cabeza','cuello_largo','epicanto')}; pon(P,np.tile([0,-1.,.3],(len(P),1)),np.zeros((len(P),2)),np.repeat(wc,len(P),0),np.array([10.,8,8,255]),8,D,np.array(F))
 # --- cejas: tira pegada a la piel, dibujada pelo por pelo en el sombreador ---
 bvd=BVHTree.FromPolygons(CD.tolist(),M.FA.tolist())
 for s in (1,-1):
@@ -154,7 +154,7 @@ for s in (1,-1):
         for j in range(ne): h=j/(ne-1)*2-1; x=.0125+.0420*t; z=1.5588+.0030*math.sin(min(t/.7,1)*1.57)-max(t-.7,0)*.012+h*.0052*(1-.45*t**1.6); P.append([s*x,0,z]); U.append([h,t]); T_.append(t); H_.append(h*(1-.45*t**1.6))
     def baja(P,b): return np.array([(lambda r:np.array(r[0])+np.array(r[1])*.0007)(b.ray_cast(Vector((p[0],-.4,p[2])),Vector((0,1,0)))) for p in P])
     X=baja(P,bv); M.CEJA=dict(t=np.array(T_),h=np.array(H_)); M._cache.clear(); D={k:f(X) for k,f in TODO}
-    for k in ('ceja_altura','ceja_inclinacion','ceja_arco','ceja_grosor'): Y=X+D[k]; D[k]=baja(Y,bv)-X
+    for k in ('ceja_altura','ceja_inclinacion','ceja_arco','ceja_grosor','ceja_separacion','ceja_largo'): Y=X+D[k]; D[k]=baja(Y,bv)-X
     f=np.array([t for i in range(n-1) for j in range(ne-1) for t in ((i*ne+j,i*ne+j+1,(i+1)*ne+j),(i*ne+j+1,(i+1)*ne+j+1,(i+1)*ne+j))]); pon(X,np.array([np.array(bv.find_nearest(Vector(p))[1]) for p in X]),np.array(U),np.repeat(wc,len(X),0),np.array([128.]*4),10,D,f,alfa=True); M.CEJA=None
 # --- pelo: guias sobre la forma de fabrica, sin contar las orejas (asi salen entre el pelo) ---
 fo=M.FA[~np.isin(M.FS,(4,5))]; pelo.FR=0; k=(CD[:,2].max()-1.5344)/.107; g=pelo.crea(CD,fo,np.array([0,-.03*k-.0,1.5344+.0006])+[0,0,-.002],bpy.data.materials.new('x'),k=k,largo=.60,guias=740,hijos=0)
@@ -174,19 +174,33 @@ def mechon(x0,y0,z0,dx,l):
 bvd0=BVHTree.FromPolygons(CD.tolist(),M.FA.tolist()); fr=[]
 rr=np.random.default_rng(8)
 for i in range(5): t=i/4; fr+=mechon(.056+.010*t+rr.normal()*.001,-.092+.022*t,1.592-.016*t,-.02+.05*rr.random(),.34+.16*rr.random())
+def cortina(x0,z0,ab,l,vol):
+    r=[]
+    for s in (1,-1):
+        h=np.array(bvd0.find_nearest(Vector((s*x0,-.135,z0)))[0]); c_=[h]; x=h.copy(); d=np.array([s*.75,-.45,-.05]); d/=np.linalg.norm(d)
+        for i in range(47):
+            t=i/46; ob=np.array([s*(ab*(1-t)**.6+.02),-.10*(1-t)+.05*t,-1.0*(.25+.75*min(1,t*2.2))]); d=d*.80+ob/np.linalg.norm(ob)*.20; d/=np.linalg.norm(d); x=x+d*l/47; q_=bvd0.find_nearest(Vector(x)); hp,hn=np.array(q_[0]),np.array(q_[1]); e_=(x-hp)@hn; m_=vol*min(1,.35+t*2)
+            if e_<m_: x=x+hn*(m_-e_)
+            elif e_>m_*1.35 and x[2]>1.475: x=x-hn*(e_-m_*1.35)*.7
+            c_.append(x.copy())
+        c_=np.array(c_)
+        for _ in range(8): c_[1:-1]=(c_[:-2]+2*c_[1:-1]+c_[2:])/4
+        r.append(c_)
+    return r
+for i in range(16): t=i/15; fr+=cortina(.003+.028*t+rr.normal()*.0008,1.606-.010*t,.62+.16*rr.random(),.125+.075*t+.025*rr.random(),.0050+.0045*rr.random())
 g=np.concatenate([g,np.array(fr)]); PU=18; NGU=len(g); print('guias',g.shape); hw=[];P=[];N=[];U=[];CC=[];F=[];SS=[]; ojz=1.5344
 for G_,c_ in enumerate(g):
     sg_=np.linalg.norm(np.diff(c_,axis=0),axis=1); la=np.r_[0,np.cumsum(sg_)]*1.0; Lr=la[-1]*(.84+.16*((G_*.6180)%1)); en=lambda t:np.array([np.interp(t*Lr,la,c_[:,e]) for e in range(3)]); b0=len(P)
     for i in range(PU):
-        t=(i/(PU-1))**1.3; p=en(t); ta=en(min(1,t+.04))-en(max(0,t-.04)); ta/=np.linalg.norm(ta)+1e-9; cen=np.array([0,-.02 if p[2]>ojz else .0,min(p[2],ojz+.065)]); n=p-cen; n-=ta*(n@ta); n/=np.linalg.norm(n)+1e-9; l=np.cross(ta,n); an=(.0100 if t>.12 else .0074+.0217*t)*(1-.5*max(0,(t-.7)/.3))*(.85+.3*((G_*.377)%1))*(.52 if G_>=NGU-10 else 1)
+        t=(i/(PU-1))**1.3; p=en(t); ta=en(min(1,t+.04))-en(max(0,t-.04)); ta/=np.linalg.norm(ta)+1e-9; cen=np.array([0,-.02 if p[2]>ojz else .0,min(p[2],ojz+.065)]); n=p-cen; n-=ta*(n@ta); n/=np.linalg.norm(n)+1e-9; l=np.cross(ta,n); an=(.0100 if t>.12 else .0074+.0217*t)*(1-.5*max(0,(t-.7)/.3))*(.85+.3*((G_*.377)%1))*(.62 if G_>=NGU-42 else 1)
         for d_ in (-1,1): P.append(p+l*an*d_+n*.0013*(G_%3)); q_=n+l*d_*.55; N.append(q_/np.linalg.norm(q_)); U.append([d_,t]); CC.append([G_%251,*(127.5+127.5*ta)]); SS.append(np.clip((ojz-.01-p[2])/.42,0,1)); hw.append(p)
     F+=[t for i in range(PU-1) for t in ((b0+2*i,b0+2*i+2,b0+2*i+1),(b0+2*i+1,b0+2*i+2,b0+2*i+3))]
-NC_=48; rasgo=np.array([np.r_[c_[0]*1.2,c_[len(c_)//2],c_[-1]*.8] for c_ in g]); rk=np.random.default_rng(2); cen_=rasgo[rk.choice(NGU,NC_,replace=False)]
+NC_=48; rasgo=np.array([np.r_[c_[0]*1.2,c_[len(c_)//2],c_[-1]*.8] for c_ in g]); PELO_SIGUE={'cara_ancho','frente','cuello_grueso','hombros','torso','busto','craneo_alto','craneo_ancho','craneo_fondo','frente_alto','frente_plana','sienes','piernas_largo'}; rk=np.random.default_rng(2); cen_=rasgo[rk.choice(NGU,NC_,replace=False)]
 for _ in range(25): dd=((rasgo[:,None]-cen_[None])**2).sum(2); a_c=dd.argmin(1); cen_=np.array([rasgo[a_c==q].mean(0) if (a_c==q).any() else cen_[q] for q in range(NC_)])
 dd=np.sqrt(((rasgo[:,None]-cen_[None])**2).sum(2)); o2=dd.argsort(1)[:,:2]; d1=dd[np.arange(NGU),o2[:,0]]; d2=dd[np.arange(NGU),o2[:,1]]; mz=np.clip(d1/(d1+d2),0,.5)
 GRUPO=np.repeat(np.c_[o2,np.round(mz*255)],PU*2,0).astype(int); print('grupos',NC_,np.bincount(o2[:,0],minlength=NC_).min())
 P=np.array(P); hw=np.array(hw); ba=np.clip((1.44-hw[:,2])/.12,0,1); w=np.zeros((len(P),len(HU))); w[:,ix['cabeza']]=1-.6*ba; w[:,ix['pecho']]=.6*ba; I,K=vecinos(hw,kdd,4); dist=np.linalg.norm(hw-CD[I[:,0]],axis=1); ca=np.exp(-(dist/.045)**2)[:,None]
-D={k:trae(DC[k]*(1-M._or)[:,None],I,K)*ca for k in DC if not k.startswith(('g_','ojo','labio','boca','nariz','ceja','comis','oreja'))}; D['cuello_largo']=np.array([[0,0,.018]])*(1-ba*.75)[:,None]; D['cabeza']=(hw-[0,-.03,1.43])*.07*(1-ba)[:,None]
+D={k:trae(DC[k]*(1-M._or)[:,None],I,K)*ca for k in DC if k in PELO_SIGUE}; D['cuello_largo']=np.array([[0,0,.018]])*(1-ba*.75)[:,None]; D['cabeza']=(hw-[0,-.03,1.43])*.07*(1-ba)[:,None]
 pon(P-sum(D[n]*v for n,v in DEF.items() if n in D),np.array(N),np.array(U),w,np.array(CC),9,D,np.array(F),s=np.array(SS),alfa=True)
 # ---- huesos y sus barras ----
 JP=np.array([T[ix[n]] for n in NOM]); JD={}
@@ -211,19 +225,24 @@ for q in np.flatnonzero(np.isin(m,(0,1,4,5))):
         if l_<1e-3: continue
         h_=(bp_ if m[q]==0 and pd_[q][2]>1.25 else bo).ray_cast(o0,Vector(d_/l_),far)
         if h_[0] is not None: c0_+=1-(h_[3]/far)**.7*.85
-    o[q]=max(.12,1-c0_/len(R_)*1.15)
+    o[q]=max(.34 if m[q]==0 else .12,1-c0_/len(R_)*(1.0 if m[q]==0 else 1.15))
 print('oclusion media',o[m==0].mean().round(3),o[m==0].min().round(3))
 # puntos ordenados: juntos los que comparten barras ya lo estan por pieza
 rec=np.zeros(len(p),dtype=[('p','<i2',3),('m','u1'),('s','u1'),('n','i1',3),('o','i1'),('u','<i2',2),('j','u1',4),('w','u1',4),('c','u1',4)]); rec['p']=np.round(p*14000); rec['m']=m; rec['s']=np.round(np.clip(s,0,1)*255); rec['n']=np.round(np.clip(n,-1,1)*127); rec['o']=np.round(np.clip(o,0,1)*127); rec['u']=np.clip(np.round(u*16000),-32767,32767); j=np.argsort(-w,1)[:,:4]; ww=np.take_along_axis(w,j,1); ww/=ww.sum(1)[:,None]; wi=np.round(ww*255).astype(int); wi[:,0]+=255-wi.sum(1); rec['j']=np.where(wi>0,j,0); rec['w']=wi; hp=np.flatnonzero(m==9); assert (wi[hp][:,2:]==0).all(); rec['j'][hp,2]=GRUPO[:,0]; rec['j'][hp,3]=GRUPO[:,1]; rec['w'][hp,2]=GRUPO[:,2]; rec['c']=np.round(np.clip(c,0,255))
-out=bytearray(b'ELL2'+struct.pack('<IIII',len(p),I.size,OP,len(TODO)+0)); out+=rec.tobytes()+I.tobytes(); out+=b'\0'*(-len(out)%4); info=[]
+def planos(d):
+    # x, y, z por separado, en diferencias y con los bytes altos y bajos aparte: comprime mucho mejor
+    r=b''
+    for e in range(3): q=np.diff(np.r_[0,d[:,e].astype(int)]).astype('<i2').view('<u2'); r+=(q>>8).astype('u1').tobytes()+(q&255).astype('u1').tobytes()
+    return r
+out=bytearray(b'ELL3'+struct.pack('<IIII',len(p),I.size,OP,len(TODO)+0)); out+=rec.tobytes()+I.tobytes(); out+=b'\0'*(-len(out)%4); info=[]
 for k,_ in TODO:
-    d=np.concatenate(DV[k]); mx=np.abs(d).max(); q=np.round(d/ (mx/32000 if mx>0 else 1)).astype('<i2'); on=np.abs(d).max(1)>4e-5; e=np.flatnonzero(np.diff(np.r_[0,on.astype(int),0])); tr=[]
+    d=np.concatenate(DV[k]); mx=np.abs(d).max(); es=max(mx/32000,8e-6); q=np.round(d/es).astype('<i2'); on=np.abs(d).max(1)>(4e-5 if mx<.003 else 9e-5); e=np.flatnonzero(np.diff(np.r_[0,on.astype(int),0])); tr=[]
     for a,b in zip(e[::2],e[1::2]):
         if tr and a-tr[-1][1]<4: tr[-1][1]=b
         else: tr.append([a,b])
-    tr=[(a,b-a) for a,b in tr]; dat=np.concatenate([q[a:a+l] for a,l in tr]) if tr else np.zeros((0,3),'<i2'); jq=JD.get(k); out+=struct.pack('<fIII',mx/32000,len(tr),len(dat),0 if jq is None else 1); out+=np.array(tr,'<u2').tobytes()+dat.tobytes(); out+=b'\0'*(-len(out)%4)
+    tr=[(a,b-a) for a,b in tr]; dat=np.concatenate([q[a:a+l] for a,l in tr]) if tr else np.zeros((0,3),'<i2'); jq=JD.get(k); out+=struct.pack('<fIII',es,len(tr),len(dat),0 if jq is None else 1); out+=np.array(tr,'<u2').tobytes()+planos(dat); out+=b'\0'*(-len(out)%4)
     if jq is not None: out+=jq.astype('<f4').tobytes()
     info.append((k,round(mx*1000,2),len(dat)))
 out+=JP.astype('<f4').tobytes(); open(SAL,'wb').write(out); print(info); print(len(p),'puntos',I.size//3,'triangulos',len(out),'bytes')
-json.dump({"barras":[[n,g_,e] for n,g_,e,_ in M.BARRAS],"gestos":[[n,e] for n,e,_ in M.GESTOS],"fabrica":DEF},open(BJ,'w'),ensure_ascii=False)
+json.dump({"barras":[[n,g_,e,B2.MINIMO.get(n,-1)] for n,g_,e,_ in M.BARRAS],"aspecto":B2.ASPECTO,"gestos":[[n,e] for n,e,_ in M.GESTOS],"fabrica":DEF,"colores":json.load(open("/srv/taller3d/trabajo/editor/colores.json"))},open(BJ,'w'),ensure_ascii=False)
 open(RS,'w').write("//! Dónde se dobla cada hueso de Ella, en metros. Lo escribe herramientas/ella-propia/hornea.py.\npub const HUESOS: usize = 22;\n/// pelvis, lumbar, tórax, pecho, cuello, cabeza y por lado (derecha, izquierda): clavícula, brazo, antebrazo, mano, muslo, pierna, pie, dedos.\npub const PIV: [[f32; 3]; HUESOS] = ["+", ".join("["+", ".join("%.5f"%x for x in q)+"]" for q in JP)+"];\n"); print(np.c_[JP].round(3).tolist())

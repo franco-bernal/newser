@@ -4,9 +4,11 @@ Taller de personajes 3D en el navegador: barras de rostro y cuerpo, colores, ges
 
 - `web/`: el programa. `modelo.ts` (lee el modelo y aplica las barras), `sombra.ts` (sombreadores), `poses.ts`, `fisica.ts` (pelo: 48 mechones madre de 10 nudos; falda: tela de 11 por 104 puntos; ambos chocan con cápsulas medidas en el cuerpo), `newser.ts` (pantalla y dibujo), `datos/ella.nws` (modelo comprimido).
 - `modelo/`: cómo se fabrica. `motor.py` define cada barra (`BARRAS`) y gesto (`GESTOS`); `hornea.py` arma ropa, pelo, ojos y barras; `fabrica.json` son los valores de fábrica (de -1 a 1). Rehacer: `modelo/hornea.sh`.
+- `PARAMETROS.md`: registro de los parámetros que usan Elden Ring, Dragon's Dogma 2, Black Desert y MakeHuman, y nuestra barra para cada uno (`modelo/parametros.py`). `modelo/barras2.py` tiene las barras que salieron de ahí.
+- `personajes/`: los JSON que va mandando Franco.
 - `prueba/`: servidor y capturas sin compilar. `publicar.sh` copia a la web.
 
-**Nuevo valor de fábrica:** el JSON que copia el programa trae las barras de -100 a 100. Dividir por 100, ponerlas en `modelo/fabrica.json`, los colores en `web/barras.json` (`colores`), correr `hornea.sh`, cambiar `?v=` en `newser.ts` y publicar.
+**Nuevo valor de fábrica:** el JSON que copia el programa trae las barras de -100 a 100. Dividir por 100, ponerlas en `modelo/fabrica.json`, los colores en `modelo/colores.json`, correr `hornea.sh`, cambiar `?v=` en `newser.ts` y publicar.
 
 **Origen:** la malla base es «Human Base Meshes» 1.4.1 de Blender Studio, dominio público (CC0). No se usa nada de MetaHuman, Humanoit, MakeHuman ni GNM.
 

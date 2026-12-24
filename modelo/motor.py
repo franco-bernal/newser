@@ -3,6 +3,15 @@
 import numpy as np
 Z=np.load('/srv/taller3d/trabajo/editor/base1.npz'); C=Z['co'].astype(float); NL=Z['nl'].astype(float); FA=Z['fa']; W=Z['W'].astype(float); FS=Z['fs']; HU=[str(h) for h in Z['hu']]; PA=Z['pa']; A0=Z['a']; B0=Z['z']; N0=int(Z['N0']); F0=Z['F0']; FS0=Z['fs0']; ix={h:i for i,h in enumerate(HU)}
 OJO=np.array([.0329,-.1219,1.5344]); RO=.0119
+def _redondea(X):
+    e=np.vstack([FA[:,[0,1]],FA[:,[1,2]],FA[:,[2,3]],FA[:,[3,0]]]); e=np.unique(np.sort(e,1),axis=0); g=np.bincount(e.ravel(),minlength=len(X))
+    def s(x,n):
+        for _ in range(n): y=np.zeros_like(x); np.add.at(y,e[:,0],x[e[:,1]]); np.add.at(y,e[:,1],x[e[:,0]]); x=.5*x+.5*(y.T/g).T
+        return x
+    a=np.abs(X[:,0]); w=np.zeros(len(X))
+    for px,pz,rx,rz,f in ((.031,1.5560,.024,.0080,1),(.0165,1.5490,.0085,.0120,1),(.0125,1.5170,.0050,.0140,.9),(.0250,1.4900,.0110,.0140,1),(.0480,1.4950,.0230,.0200,1),(.0330,1.5130,.0220,.0060,1),(.0160,1.4400,.0240,.0110,.9),(.0440,1.4550,.0220,.0170,.9),(0,1.5050,.0060,.0075,.55),(.0100,1.5030,.0060,.0060,.5)): w=np.maximum(w,f*np.exp(-((a-px)/rx)**4-((X[:,2]-pz)/rz)**4))
+    q=np.minimum(np.linalg.norm((X-OJO)*[1,.7,1.25],axis=1),np.linalg.norm((X-OJO*[-1,1,1])*[1,.7,1.25],axis=1)); w*=(X[:,1]<-.055)*np.clip((q-.0140)/.0045,0,1); w=s(w,5)*np.clip((q-.0135)/.003,0,1); return X*(1-w[:,None])+s(X.copy(),22)*w[:,None]
+C=_redondea(C)
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 _ho=(FS==17)|np.isin(FS,(2,3,4,5,7,8,22)); _vh=np.zeros(len(C),bool); _vh[FA[_ho].ravel()]=True
 def cerca(x,z,yb=None):

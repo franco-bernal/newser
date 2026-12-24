@@ -6,25 +6,28 @@ import { F_FIGURA, F_LINEA, F_MALLA, F_PISO, V_FIGURA, V_LINEA, V_PISO } from ".
 
 type Estado = { barras: Record<string, number>; colores: Record<string, string> };
 type Guardado = { programa: "newser"; version: 1; personaje: "ella" } & Estado;
-const BARRAS = FABRICA.barras as [string, string, string][], GESTOS = FABRICA.gestos as [string, string][];
-const COLORES: [string, string, string[]][] = [["piel", "Piel", ["#f1cdb8", "#e6b69c", "#d39b7c", "#b07858", "#7d4f38"]], ["labio", "Labios", ["#c9686a", "#b34a52", "#d98a80", "#8e3440", "#a8655c"]], ["ojo", "Ojos", ["#4a90b4", "#2f6a9c", "#6f9a6a", "#7a5433", "#8a8f99"]], ["ceja", "Cejas", ["#6b5548", "#3a2b25", "#8c7a6c", "#b5aca2", "#1c1716"]], ["pelo", "Pelo", ["#e4e2de", "#c9b48a", "#6a4632", "#1f1b1c", "#b9c3d6"]], ["traje", "Traje", ["#2b2f38", "#4a3f3a", "#1c2a3a", "#5a2f35", "#d8d4cc"]], ["falda", "Falda", ["#24262c", "#3a2529", "#1f2f3f", "#2c3a30", "#54504a"]], ["bota", "Botas", ["#2a2523", "#4a3324", "#15161a", "#6b5a48", "#3a3f48"]]];
-const deFabrica = (): Estado => ({ barras: Object.fromEntries(BARRAS.map(([n]) => [n, Math.round(((FABRICA.fabrica as Record<string, number>)[n] ?? 0) * 100)])), colores: { ...Object.fromEntries(COLORES.map(([n, , v]) => [n, v[0]])), ...((FABRICA as { colores?: Record<string, string> }).colores ?? {}) } });
-const CLAVE = "newser-ella-1", MODELOS = "newser-modelos-1";
+const BARRAS = FABRICA.barras as [string, string, string, number][], ASPECTO = FABRICA.aspecto as [string, string, number][], GESTOS = FABRICA.gestos as [string, string][];
+const COLORES: [string, string, string[]][] = [["piel", "Piel", ["#e6b69c", "#f1cdb8", "#d39b7c", "#b07858", "#7d4f38"]], ["labio", "Labios", ["#8e3440", "#c9686a", "#b34a52", "#d98a80", "#a8655c"]], ["ojo", "Ojos", ["#6f9a6a", "#4a90b4", "#2f6a9c", "#7a5433", "#8a8f99"]], ["ceja", "Cejas", ["#6b5548", "#3a2b25", "#8c7a6c", "#b5aca2", "#1c1716"]], ["pelo", "Pelo", ["#1f1b1c", "#f1e9dc", "#e4e2de", "#c9b48a", "#6a4632"]], ["traje", "Traje", ["#2b2f38", "#4a3f3a", "#1c2a3a", "#5a2f35", "#d8d4cc"]], ["falda", "Falda", ["#54504a", "#24262c", "#3a2529", "#1f2f3f", "#2c3a30"]], ["bota", "Botas", ["#6b5a48", "#2a2523", "#4a3324", "#15161a", "#3a3f48"]]];
+/** Todas las filas de la pantalla: las que mueven la forma y las que solo cambian el aspecto (de 0 a 100). */
+const FILAS: [string, string, string, number][] = BARRAS.flatMap((b, i) => (b[1] === "Cuerpo" && BARRAS[i - 1][1] !== "Cuerpo" ? [...ASPECTO.map(([n, e]): [string, string, string, number] => [n, "Piel y maquillaje", e, 0]), b] : [b]));
+const PISO: Record<string, number> = Object.fromEntries(FILAS.map((b) => [b[0], b[3] * 100]));
+const deFabrica = (): Estado => ({ barras: Object.fromEntries(FILAS.map(([n]) => [n, Math.round(((FABRICA.fabrica as Record<string, number>)[n] ?? ASPECTO.find((a) => a[0] === n)?.[2] ?? 0) * 100)])), colores: { ...Object.fromEntries(COLORES.map(([n, , v]) => [n, v[0]])), ...((FABRICA as { colores?: Record<string, string> }).colores ?? {}) } });
+const CLAVE = "newser-ella-2", ANTES = "newser-ella-1", MODELOS = "newser-modelos-1";
 const limpia = (d: unknown): Estado => {
 	const r = deFabrica(), q = d as Partial<Guardado> | null;
 	if (!q || typeof q !== "object" || typeof q.barras !== "object" || !q.barras) throw Error("no es un personaje de Newser");
-	for (const n of Object.keys(r.barras)) { const x = Number((q.barras as Record<string, unknown>)[n]); if (Number.isFinite(x)) r.barras[n] = Math.max(-100, Math.min(100, Math.round(x))); }
+	for (const n of Object.keys(r.barras)) { const x = Number((q.barras as Record<string, unknown>)[n]); if (Number.isFinite(x)) r.barras[n] = Math.max(PISO[n], Math.min(100, Math.round(x))); }
 	for (const n of Object.keys(r.colores)) { const c = (q.colores as Record<string, unknown> | undefined)?.[n]; if (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) r.colores[n] = c.toLowerCase(); }
 	return r;
 };
 const lineal = (c: string) => [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2);
 
 export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x: Record<string, unknown>) => void }): () => void {
-	const grupos = [...new Set(BARRAS.map((b) => b[1]))], hojas = [...grupos, "Colores", "Gestos", "Poses", "Vista", "Modelos"];
+	const grupos = [...new Set(FILAS.map((b) => b[1]))], hojas = [...grupos, "Colores", "Gestos", "Poses", "Vista", "Modelos"];
 	zona.innerHTML = `
 	<div class="nw-vista"><canvas></canvas><header><button data-a="salir" aria-label="Volver">Newser</button><div><button data-a="deshacer" disabled>Deshacer</button><button data-a="solo">Solo ver</button></div></header><p class="nw-aviso" role="status">Cargando el modelo…</p></div>
 	<section class="nw-panel" aria-label="Controles"><nav role="tablist">${hojas.map((h, i) => `<button role="tab" data-h="${i}" aria-selected="${i === 0}">${h}</button>`).join("")}</nav><div class="nw-hojas">
-	${grupos.map((g, i) => `<div data-hoja="${i}"${i ? " hidden" : ""}>${BARRAS.filter((b) => b[1] === g).map(([n, , e]) => `<label class="nw-fila"><span>${e}</span><output></output><input type="range" min="-100" max="100" step="1" data-b="${n}"></label>`).join("")}</div>`).join("")}
+	${grupos.map((g, i) => `<div data-hoja="${i}"${i ? " hidden" : ""}>${FILAS.filter((b) => b[1] === g).map(([n, , e, p]) => `<label class="nw-fila"><span>${e}</span><output></output><input type="range" min="${p * 100}" max="100" step="1" data-b="${n}"></label>`).join("")}</div>`).join("")}
 	<div data-hoja="${grupos.length}" hidden>${COLORES.map(([n, e, v]) => `<div class="nw-fila nw-color"><span>${e}</span><div>${v.map((c) => `<button data-c="${n}" data-v="${c}" style="--c:${c}" aria-label="${e} ${c}"></button>`).join("")}<input type="color" data-ci="${n}" aria-label="${e}, otro color"></div></div>`).join("")}</div>
 	<div data-hoja="${grupos.length + 1}" hidden>${GESTOS.map(([n, e]) => `<label class="nw-fila"><span>${e}</span><output></output><input type="range" min="0" max="100" step="1" data-g="${n}"></label>`).join("")}<div class="nw-botones"><button data-a="ronda" aria-pressed="false">Mostrar todos seguidos</button><button data-a="sin-gesto">Cara tranquila</button></div></div>
 	<div data-hoja="${grupos.length + 2}" hidden><div class="nw-botones">${POSES.map((p, i) => `<button data-p="${i}" aria-pressed="${i === 0}">${p.etiqueta}</button>`).join("")}</div><label class="nw-fila"><span>Viento</span><output>0</output><input type="range" min="0" max="100" step="1" value="0" style="--v:0%" data-w="1"></label></div>
@@ -36,6 +39,8 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 	const gl = lienzo.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
 	if (!gl) { aviso.textContent = "Este navegador no tiene WebGL 2, que Newser necesita."; return () => {}; }
 	let est = deFabrica();
+	// lo que tenía en la versión anterior no se pierde: pasa a Modelos
+	try { const v = localStorage.getItem(ANTES); if (v) { const l = JSON.parse(localStorage.getItem(MODELOS) ?? "[]"); l.unshift({ nombre: "Mi versión anterior", fecha: Date.now(), est: limpia(JSON.parse(v)) }); localStorage.setItem(MODELOS, JSON.stringify(l)); localStorage.removeItem(ANTES); } } catch { /* no había nada que pasar */ }
 	try { const g = localStorage.getItem(CLAVE); if (g) est = limpia(JSON.parse(g)); } catch { /* se parte de fábrica */ }
 	const pasado: string[] = []; let ultimo = JSON.stringify(est);
 	const gesto: Record<string, number> = Object.fromEntries(GESTOS.map(([n]) => [n, 0])), vaG: Record<string, number> = { ...gesto, orgullo: 0.7 };
@@ -58,7 +63,7 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 
 	// ── controles ──
 	const pinta = () => {
-		zona.querySelectorAll<HTMLInputElement>("input[data-b]").forEach((i) => { const v = est.barras[i.dataset.b!]; i.value = String(v); i.style.setProperty("--v", `${(v + 100) / 2}%`); (i.previousElementSibling as HTMLOutputElement).value = String(v); });
+		zona.querySelectorAll<HTMLInputElement>("input[data-b]").forEach((i) => { const v = est.barras[i.dataset.b!]; i.value = String(v); i.style.setProperty("--v", `${((v - PISO[i.dataset.b!]) / (100 - PISO[i.dataset.b!])) * 100}%`); (i.previousElementSibling as HTMLOutputElement).value = String(v); });
 		zona.querySelectorAll<HTMLInputElement>("input[data-ci]").forEach((i) => { i.value = est.colores[i.dataset.ci!]; });
 		zona.querySelectorAll<HTMLElement>("button[data-c]").forEach((b) => b.setAttribute("aria-pressed", String(est.colores[b.dataset.c!] === b.dataset.v)));
 	};
@@ -101,7 +106,7 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 		else if (d.a === "pegar") abre("Pegar un personaje", "", true);
 		else if (d.a === "copiar") { const s = json(); if (navigator.clipboard) navigator.clipboard.writeText(s).then(() => di("JSON copiado"), () => abre("Copia este texto", s, false)); else abre("Copia este texto", s, false); }
 	};
-	const escribe = (e: Event) => { const i = e.target as HTMLInputElement, d = i.dataset; if (d.b) { est.barras[d.b] = +i.value; i.style.setProperty("--v", `${(+i.value + 100) / 2}%`); (i.previousElementSibling as HTMLOutputElement).value = i.value; sucio = true; } else if (d.w) { viento = +i.value / 100 * 5; i.style.setProperty("--v", `${i.value}%`); (i.previousElementSibling as HTMLOutputElement).value = i.value; } else if (d.g) { deja(); vaG[d.g] = +i.value / 100; pintaG(); } else if (d.ci) { est.colores[d.ci] = i.value; pinta(); } };
+	const escribe = (e: Event) => { const i = e.target as HTMLInputElement, d = i.dataset; if (d.b) { est.barras[d.b] = +i.value; i.style.setProperty("--v", `${((+i.value - PISO[d.b]) / (100 - PISO[d.b])) * 100}%`); (i.previousElementSibling as HTMLOutputElement).value = i.value; if (!d.b.startsWith("a_")) sucio = true; } else if (d.w) { viento = +i.value / 100 * 5; i.style.setProperty("--v", `${i.value}%`); (i.previousElementSibling as HTMLOutputElement).value = i.value; } else if (d.g) { deja(); vaG[d.g] = +i.value / 100; pintaG(); } else if (d.ci) { est.colores[d.ci] = i.value; pinta(); } };
 	zona.addEventListener("click", toca); zona.addEventListener("input", escribe); zona.addEventListener("change", guarda); pinta(); pintaG(); listaM();
 
 	// ── dibujo ──
@@ -141,7 +146,7 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 		if (!m) return; const dpr = Math.max(1, Math.min(Math.max(window.devicePixelRatio || 1, 2), Math.sqrt(4.2e6 / Math.max(1, marco.clientWidth * marco.clientHeight))) * calidad), w = Math.round(marco.clientWidth * dpr), h = Math.round(marco.clientHeight * dpr); if (!w || !h) return; if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; }
 		const lz = luz(m), fov = 0.50, f = 1 / Math.tan(fov / 2) * Math.min(1, w / h < 0.62 ? (w / h) / 0.62 : 1), N = 0.05, F = 12, x = H[5 * 12] * m.piv[15] + H[5 * 12 + 1] * m.piv[16] + H[5 * 12 + 2] * m.piv[17] + H[5 * 12 + 3], cerca = Math.max(0, Math.min(1, (2.4 - cam.d) / 1.2)), y = H[5 * 12 + 4] * m.piv[15] + H[5 * 12 + 5] * m.piv[16] + H[5 * 12 + 6] * m.piv[17] + H[5 * 12 + 7];
 		const ob = [x * cerca, (y - 0.02) * cerca, cam.z + (H[5 * 12 + 11] + H[5 * 12 + 8] * m.piv[15] + H[5 * 12 + 9] * m.piv[16] + H[5 * 12 + 10] * m.piv[17] - m.piv[17]) * cerca], o = [ob[0] + Math.sin(cam.g) * Math.cos(cam.a) * cam.d, ob[1] - Math.cos(cam.g) * Math.cos(cam.a) * cam.d, Math.max(0.03, ob[2] + Math.sin(cam.a) * cam.d)], vp = mul([f / (w / h), 0, 0, 0, 0, f, 0, 0, 0, 0, -(F + N) / (F - N), -1, 0, 0, (-2 * F * N) / (F - N), 0], mira(o, ob));
-		const col = (u: Record<string, WebGLUniformLocation>) => { for (const [k] of COLORES) { const n = `u${k[0].toUpperCase()}${k.slice(1)}`; if (u[n]) gl.uniform3fv(u[n], lineal(est.colores[k])); } if (u.uFondo) gl.uniform3fv(u.uFondo, FONDO); };
+		const col = (u: Record<string, WebGLUniformLocation>) => { for (const [k] of COLORES) { const n = `u${k[0].toUpperCase()}${k.slice(1)}`; if (u[n]) gl.uniform3fv(u[n], lineal(est.colores[k])); } if (u.uFondo) gl.uniform3fv(u.uFondo, FONDO); if (u.uA) gl.uniform1fv(u.uA, ASPECTO.map(([n]) => est.barras[n] / 100)); };
 		gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.useProgram(pF.p); const u = pF.u; gl.uniform4fv(u.uH, H); gl.uniformMatrix4fv(u.uLuz, false, lz); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCam, o); gl.uniform1i(u.uPelo2, 1); gl.uniform1f(u.uSuave, va.d < 1.3 ? 0.0060 : 0.0030); gl.uniform1i(u.uVista, vista); gl.uniform1i(u.uSombra, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tPelo); col(u); gl.bindVertexArray(vF); gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fs); gl.viewport(0, 0, TS, TS); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.uniform1i(u.uPaso, 1); gl.drawElements(gl.TRIANGLES, m.indices.length, gl.UNSIGNED_SHORT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, ts); gl.viewport(0, 0, w, h); const fo = FONDO.map((c) => { let q = c * 0.86; q = (q * (2.51 * q + 0.03)) / (q * (2.43 * q + 0.59) + 0.14); return q ** (1 / 2.2); }); gl.clearColor(fo[0], fo[1], fo[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -156,7 +161,7 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 	};
 	const ciclo = (t: number) => { if (!vivo) return; cuadro = requestAnimationFrame(ciclo); const dt = Math.min(0.05, (t - t0) / 1000 || 0.016); t0 = t; medido.push(dt); if (medido.length >= 90) { const o = medido.sort((a, b) => a - b)[45]; if (o > 0.0195 && calidad > 0.55) calidad = Math.max(0.55, calidad * 0.88); else if (o < 0.0172 && calidad < 1 && subidas < 2) { calidad = Math.min(1, calidad * 1.08); subidas++; } zona.dataset.cuadros = String(Math.round(1 / o)); medido = []; } avanza(dt); dibuja(); };
 	encuadra("cara");
-	const URL_ = "/newser/ella.nws?v=e980cf51";
-	trae(URL_, [...BARRAS.map((b) => b[0]), ...GESTOS.map((g) => `g_${g[0]}`)]).then((o) => { if (!vivo) return; m = o; fis = new Fisica(o); monta(o); aviso.textContent = ""; zona.dataset.listo = "1"; if (op.prueba) op.prueba({ avanza, dibuja, cam, va, est, vaG, pose: (i: number) => { pose = i; }, vista: (i: number) => { vista = i; }, gira: (x: number) => { giro = x; impulso = 0; }, lanza: (x: number) => { impulso = x; }, sopla: (x: number) => { viento = x; }, fis, m: o }); else cuadro = requestAnimationFrame(ciclo); }, (e) => { console.error(e); aviso.textContent = "No se pudo cargar el modelo. Revisa la conexión y recarga la página."; });
+	const URL_ = "/newser/ella.nws?v=05e6c09e";
+	trae(URL_, [...BARRAS.map((b) => b[0]), ...GESTOS.map((g) => `g_${g[0]}`)]).then((o) => { if (!vivo) return; m = o; fis = new Fisica(o); monta(o); aviso.textContent = ""; zona.dataset.listo = "1"; if (op.prueba) op.prueba({ avanza, dibuja, cam, va, est, vaG, pose: (i: number) => { pose = i; }, vista: (i: number) => { vista = i; }, gira: (x: number) => { giro = x; impulso = 0; }, lanza: (x: number) => { impulso = x; }, sopla: (x: number) => { viento = x; }, calidad: (x: number) => { calidad = x; }, pinta: (v: Record<string, number>, c?: Record<string, string>) => { Object.assign(est.barras, v); Object.assign(est.colores, c ?? {}); sucio = true; }, fis, m: o }); else cuadro = requestAnimationFrame(ciclo); }, (e) => { console.error(e); aviso.textContent = "No se pudo cargar el modelo. Revisa la conexión y recarga la página."; });
 	return () => { vivo = false; cancelAnimationFrame(cuadro); gl.getExtension("WEBGL_lose_context")?.loseContext(); zona.innerHTML = ""; };
 }

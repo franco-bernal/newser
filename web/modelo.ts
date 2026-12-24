@@ -14,7 +14,7 @@ export async function trae(url: string, nombres: string[]): Promise<Modelo> {
 	if (!r.ok || !r.body) throw Error(`${url} ${r.status}`);
 	const d = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 	const v = new DataView(d);
-	if (v.getUint32(0, false) !== 0x454c4c32) throw Error("modelo desconocido");
+	if (v.getUint32(0, false) !== 0x454c4c33) throw Error("modelo desconocido");
 	const n = v.getUint32(4, true), ni = v.getUint32(8, true), opacos = v.getUint32(12, true), nb = v.getUint32(16, true);
 	const crudo = new Uint8Array(d, 20, n * 28), indices = new Uint16Array(d.slice(20 + n * 28, 20 + n * 28 + ni * 2));
 	let o = 20 + n * 28 + ni * 2;
@@ -25,7 +25,8 @@ export async function trae(url: string, nombres: string[]): Promise<Modelo> {
 		o += 16;
 		const tramos = new Uint16Array(d.slice(o, o + nt * 4));
 		o += nt * 4;
-		const datos = new Int16Array(d.slice(o, o + nd * 6));
+		const datos = new Int16Array(nd * 3), by = new Uint8Array(d, o, nd * 6);
+		for (let e = 0; e < 3; e++) for (let i = 0, a = 0, h = e * 2 * nd; i < nd; i++) { a += (by[h + i] << 8) | by[h + nd + i]; datos[i * 3 + e] = a; }
 		o += nd * 6;
 		o += -o & 3;
 		const huesos = jj ? new Float32Array(d.slice(o, o + HUESOS * 12)) : null;
