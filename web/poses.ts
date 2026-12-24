@@ -5,13 +5,17 @@ const PADRE = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 0, 10, 11, 12, 3, 14, 15, 16, 0, 1
 export const NOMBRES = ["pelvis", "lumbar", "torax", "pecho", "cuello", "cabeza", ...["R", "L"].flatMap((s) => ["clav", "brazo", "ante", "mano", "muslo", "pierna", "pie", "dedos"].map((x) => x + s))];
 const ID: Record<string, number> = Object.fromEntries(NOMBRES.map((n, i) => [n, i]));
 type Pose = Record<string, [number, number, number]>;
+/** Espalda arqueada, pecho arriba, hombros atrás y abajo, mentón en alto. */
+const ERGUIDA: Pose = { pelvis: [6, 0, 0], lumbar: [-6, 0, 0], torax: [-6, 0, 0], pecho: [-3, 0, 0], cuello: [7, 0, 0], cabeza: [-2, 0, 0], clavL: [0, 5, 10], clavR: [0, -5, -10] };
 const QUIETA: Pose = { pelvis: [0, 3, 3], lumbar: [-1, -3, -1], torax: [-1, -3, -1], pecho: [0, 0, -1], cuello: [2, 1.5, 0], cabeza: [0, 1.5, 0], brazoL: [2, 13, 0], brazoR: [2, -13, 0], anteL: [-7, 0, 0], anteR: [-7, 0, 0], muslosR: [0, 0, 0], musloR: [0, -4, 0], musloL: [-7, -5, 9], piernaL: [11, 2, 0], pieL: [-4, 0, 3] };
 export const POSES: { id: string; etiqueta: string; pose: Pose; mueve?: (t: number, p: Pose) => void }[] = [
+	{ id: "orgullosa", etiqueta: "Orgullosa", pose: { ...ERGUIDA, pelvis: [6, 3.5, 4], lumbar: [-6, -3.5, -1], torax: [-6, -2.5, -2], pecho: [-3, 0, -1], cabeza: [-3, 1.5, -3], musloR: [-7, -5, -9], piernaR: [1, 0, 0], musloL: [-11, -12, 14], piernaL: [9, 2, 0], pieL: [-4, 6, 0], pieR: [0, 2, 0], brazoL: [12, 8, 0], anteL: [-16, 0, 0], brazoR: [12, -8, 0], anteR: [-16, 0, 0] } },
+	{ id: "modelo", etiqueta: "Modelo", pose: { ...ERGUIDA, pelvis: [6, 7, 12], lumbar: [-6, -7, -5], torax: [-6, -4, -5], pecho: [-3, 1, -2], cuello: [7, 1, 0], cabeza: [-3, 4, -6], musloR: [-6, -7, -14], piernaR: [0, 0, 0], musloL: [-20, 3, 4], piernaL: [18, 0, 0], pieL: [-3, 0, 0], clavL: [0, 2, 8], brazoL: [24, -20, 0], anteL: [-30, 74, 0], manoL: [0, 20, 0], brazoR: [8, -7, 0], anteR: [-10, 0, 0] } },
 	{ id: "quieta", etiqueta: "Descanso", pose: QUIETA },
 	{ id: "firme", etiqueta: "Firme", pose: { brazoL: [0, 13, 0], brazoR: [0, -13, 0], anteL: [-4, 0, 0], anteR: [-4, 0, 0] } },
 	{ id: "camina", etiqueta: "Caminar", pose: {}, mueve: (t, p) => {
 		const f = t * 5.6, s = Math.sin(f), c = Math.cos(f), rod = (x: number) => 6 + 52 * Math.max(0, x) ** 1.4;
-		Object.assign(p, { pelvis: [2, 3 * s, 6 * s], lumbar: [0, -3 * s, -5 * s], torax: [0, -2 * s, -6 * s], pecho: [1, 0, -4 * s], cabeza: [-2, 0, 6 * s], musloL: [-22 * s - 5, -2, -4 * s], musloR: [22 * s - 5, 2, -4 * s], piernaL: [rod(c), 0, 0], piernaR: [rod(-c), 0, 0], pieL: [-8 * c, 0, 0], pieR: [8 * c, 0, 0], brazoL: [20 * s, 12, 0], brazoR: [-20 * s, -12, 0], anteL: [-16 + 8 * s, 0, 0], anteR: [-16 - 8 * s, 0, 0] });
+		Object.assign(p, { ...ERGUIDA, pelvis: [5, 4 * s, 7 * s], lumbar: [-4, -4 * s, -5 * s], torax: [-5, -2 * s, -6 * s], pecho: [-2, 0, -4 * s], cabeza: [-2, 0, 5 * s], musloL: [-22 * s - 10, -2 - 4 * s, -7 * s], musloR: [22 * s - 10, 2 - 4 * s, -7 * s], piernaL: [rod(c), 0, 0], piernaR: [rod(-c), 0, 0], pieL: [-8 * c, 0, 0], pieR: [8 * c, 0, 0], brazoL: [20 * s, 12, 0], brazoR: [-20 * s, -12, 0], anteL: [-16 + 8 * s, 0, 0], anteR: [-16 - 8 * s, 0, 0] });
 	} },
 	{ id: "cadera", etiqueta: "Mano en la cadera", pose: { ...QUIETA, pelvis: [0, 5, 6], lumbar: [-1, -5, -3], brazoL: [12, -18, 0], anteL: [-26, 72, 0], manoL: [0, 20, 0] } },
 	{ id: "saluda", etiqueta: "Saludar", pose: { ...QUIETA, clavR: [0, 6, 0], brazoR: [-14, 62, 0], anteR: [-20, 92, 0], cabeza: [0, -5, 4] }, mueve: (t, p) => { p.manoR = [0, 14 * Math.sin(t * 7), 0]; p.anteR = [-20, 92 + 9 * Math.sin(t * 7 - 0.6), 0]; } },

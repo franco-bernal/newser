@@ -14,7 +14,7 @@ def cerca(x,z,yb=None):
 P={}
 for n,x,z in (('frente',0,1.600),('frente2',.034,1.592),('glabela',0,1.558),('nasion',0,1.5425),('puente',0,1.523),('punta',0,1.504),('base',0,1.4935),('filtro',0,1.484),('ls',0,1.4765),('boca',0,1.467),('li',0,1.4565),('surco',0,1.4475),('menton',0,1.436),
   ('ala',.0150,1.499),('ala2',.0085,1.510),('pla',.0095,1.524),('com',.0246,1.467),('lsl',.012,1.4748),('lil',.012,1.4572),('ceja1',.014,1.558),('ceja2',.032,1.563),('ceja3',.051,1.557),('pom',.054,1.512),('pom2',.036,1.512),('mej',.044,1.484),('nlab',.028,1.485),('mentl',.018,1.434),('oi',.0205,1.5335),('oe',.0465,1.535),('os',.033,1.5465),('ob',.033,1.5245)): P[n]=cerca(x,z)
-for n,q in (('sien',(.066,-.090,1.562)),('gon',(.056,-.055,1.455)),('mand',(.043,-.095,1.440)),('gon2',(.066,-.055,1.485)),('papada',(0,-.110,1.424)),('coron',(0,-.03,1.641)),('nuca',(0,.075,1.56)),('nuca2',(0,.045,1.47)),('lado',(.076,-.01,1.58)),('oreja',(.071,-.062,1.522)),('oreja2',(.066,-.060,1.490)),('detras',(.066,.02,1.50)),('cu1',(.060,-.03,1.42)),('cu2',(0,-.080,1.395)),('cu3',(0,.05,1.42))): P[n]=cerca(q[0],q[2],q[1])
+for n,q in (('sien',(.066,-.090,1.562)),('gon',(.056,-.055,1.455)),('mand',(.043,-.095,1.440)),('gon2',(.066,-.055,1.485)),('papada',(0,-.110,1.424)),('papada2',(.028,-.085,1.427)),('papada3',(0,-.088,1.412)),('coron',(0,-.03,1.641)),('nuca',(0,.075,1.56)),('nuca2',(0,.045,1.47)),('lado',(.076,-.01,1.58)),('oreja',(.071,-.062,1.522)),('oreja2',(.066,-.060,1.490)),('detras',(.066,.02,1.50)),('cu1',(.060,-.03,1.42)),('cu2',(0,-.080,1.395)),('cu3',(0,.05,1.42))): P[n]=cerca(q[0],q[2],q[1])
 P['obola']=OJO+[0,.030,0]
 NP=[];PX=[]
 for n,p in P.items():
@@ -105,6 +105,8 @@ def _cuerpo(X,q):
         for s in (1,-1): r+=(gau(X,(s*.082,-.115,1.185),(.075,.075,.075))*tw)[:,None]*(X-[s*.078,-.05,1.20])*[.18,.30,.14]
     if q=='gluteos':
         for s in (1,-1): r+=gau(X,(s*.085,.085,.835),(.08,.06,.075))[:,None]*np.array([0,.014,.004])
+    if q=='gluteos_alto':
+        for s in (1,-1): r+=gau(X,(s*.082,.085,.800),(.075,.060,.070))[:,None]*np.array([0,.004,.017])+gau(X,(s*.090,.070,.745),(.060,.050,.035))[:,None]*np.array([0,-.007,.004])
     if q=='hombros': f=.10*ss(1.16,1.31,z)*tw*(1-ss(1.36,1.40,z)); r[:,0]=x*f; b=_peso(X,*[h for h in HU if h[:-1] in('brazo','ante','mano') or h[:-2] in('indice','medio','anular','menique','pulgar')]); r[:,0]+=np.sign(x)*.163*.10*b
     if q=='torso': f=.08*tw*ss(1.08,1.20,z)*(1-ss(1.33,1.40,z)); r[:,0]=x*f; r[:,1]=X[:,1]*f*.6
     return r
@@ -132,6 +134,7 @@ BARRAS=[
 ('menton_ancho','Cara','Ancho del mentón',cp({'mentl':(5,.5,0),'mand':(3.5,0,0)})),
 ('menton_largo','Cara','Largo del mentón',cp({'menton':(0,0,-6),'mentl':(0,0,-5.5),'papada':(0,0,-4),'mand':(0,0,-3.5),'surco':(0,0,-2.5),'gon':(0,0,-1)})),
 ('menton_adelante','Cara','Mentón hacia adelante',cp({'menton':(0,-5,0),'mentl':(0,-4,0),'surco':(0,-1.5,0),'papada':(0,-2.5,0)})),
+('papada','Cara','Papada',cp({'papada':(0,-2.5,-6),'papada2':(1.5,-1.5,-6),'papada3':(0,-6,-5),'cu2':(0,-3,0),'gon':(0,0,-1)})),
 ('pomulos','Cara','Pómulos',cp({'pom':(3.5,-2.5,0),'pom2':(0,-1.5,0)})),
 ('mejillas','Cara','Mejillas llenas',cp({'mej':(3,-4,0),'nlab':(0,-2.2,0),'gon2':(1.5,0,0),'pom2':(0,-1,0)})),
 ('frente','Cara','Frente redonda',cp({'frente':(0,-5,0),'frente2':(0,-4,0),'glabela':(0,-.8,0)})),
@@ -172,6 +175,7 @@ BARRAS=[
 ('cintura','Cuerpo','Cintura',lambda X:_cuerpo(X,'cintura')),
 ('cadera','Cuerpo','Cadera',lambda X:_cuerpo(X,'cadera')),
 ('gluteos','Cuerpo','Glúteos',lambda X:_cuerpo(X,'gluteos')),
+('gluteos_alto','Cuerpo','Altura de los glúteos',lambda X:_cuerpo(X,'gluteos_alto')),
 ('brazos','Brazos y piernas','Grosor de los brazos',lambda X:_hueso(X,('brazo','ante'),0,.18)),
 ('manos','Brazos y piernas','Tamaño de las manos',lambda X:_escala(X,'mano',_dedos('mano'),.14)),
 ('piernas_largo','Brazos y piernas','Largo de las piernas',lambda X:_hueso(X,('muslo','pierna'),.08,0)),
@@ -180,6 +184,7 @@ BARRAS=[
 ('pies','Brazos y piernas','Tamaño de los pies',lambda X:_escala(X,'pie',_dedos('pie'),.12)),
 ]
 GESTOS=[
+('orgullo','Orgullo',lambda X:campo({'com':(.9,.3,1.5),'ls':(0,.2,.2),'ceja1':(-.2,-.2,-1.0),'ceja2':(0,0,.5),'ceja3':(.2,0,1.5),'pom':(.3,-.5,.5),'nlab':(.4,-.3,.5)},X)+_ojos(X,_abre(-.20,-.05))),
 ('sonrisa','Sonrisa',lambda X:campo({'com':(3.6,1.2,4.6),'ls':(0,.6,.5),'lsl':(1.2,.3,1.2),'li':(0,.8,.2),'lil':(1.0,.6,.6),'mej':(2.0,-2.4,2.0),'nlab':(1.6,-1.6,2.0),'pom2':(0,-1.6,1.6),'pom':(.6,-1,1.2),'ala':(.8,0,.3)},X)+_ojos(X,_abre(-.10,-.28))),
 ('enojo','Enojo',lambda X:campo({'ceja1':(-1.6,-1.2,-4.2),'ceja2':(-.8,-1,-2.6),'ceja3':(0,0,-.6),'glabela':(0,-1.2,-2),'nasion':(0,-.4,-.5),'com':(-.4,0,-1.6),'ls':(0,0,-.4),'li':(0,.3,.5),'ala':(.8,0,.5)},X)+_ojos(X,_abre(-.16,-.16))+(_ceja(X,'g')*.35+np.array([0,-.0012,0]) if CEJA is not None and len(X)==len(CEJA['t']) else 0)),
 ('sorpresa','Sorpresa',lambda X:campo({'ceja1':(0,0,4),'ceja2':(0,0,5),'ceja3':(0,0,4),'glabela':(0,0,2),'frente':(0,0,1),'com':(-1.4,-.4,-.4),'menton':(0,0,-1.5)},X)+_ojos(X,_abre(.34,.20))),

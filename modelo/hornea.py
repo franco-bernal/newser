@@ -173,12 +173,12 @@ def mechon(x0,y0,z0,dx,l):
     return r
 bvd0=BVHTree.FromPolygons(CD.tolist(),M.FA.tolist()); fr=[]
 rr=np.random.default_rng(8)
-for i in range(8): t=i/7; fr+=mechon(.040+.020*t+rr.normal()*.001,-.112+.036*t,1.600-.022*t,-.02+.05*rr.random(),.34+.16*rr.random())
+for i in range(5): t=i/4; fr+=mechon(.056+.010*t+rr.normal()*.001,-.092+.022*t,1.592-.016*t,-.02+.05*rr.random(),.34+.16*rr.random())
 g=np.concatenate([g,np.array(fr)]); PU=14; NGU=len(g); print('guias',g.shape); hw=[];P=[];N=[];U=[];CC=[];F=[];SS=[]; ojz=1.5344
 for G_,c_ in enumerate(g):
     sg_=np.linalg.norm(np.diff(c_,axis=0),axis=1); la=np.r_[0,np.cumsum(sg_)]*1.0; Lr=la[-1]*(.84+.16*((G_*.6180)%1)); en=lambda t:np.array([np.interp(t*Lr,la,c_[:,e]) for e in range(3)]); b0=len(P)
     for i in range(PU):
-        t=(i/(PU-1))**1.3; p=en(t); ta=en(min(1,t+.04))-en(max(0,t-.04)); ta/=np.linalg.norm(ta)+1e-9; cen=np.array([0,-.02 if p[2]>ojz else .0,min(p[2],ojz+.065)]); n=p-cen; n-=ta*(n@ta); n/=np.linalg.norm(n)+1e-9; l=np.cross(ta,n); an=(.0115 if t>.12 else .0080+.029*t)*(1-.5*max(0,(t-.7)/.3))*(.85+.3*((G_*.377)%1))*(.52 if G_>=NGU-16 else 1)
+        t=(i/(PU-1))**1.3; p=en(t); ta=en(min(1,t+.04))-en(max(0,t-.04)); ta/=np.linalg.norm(ta)+1e-9; cen=np.array([0,-.02 if p[2]>ojz else .0,min(p[2],ojz+.065)]); n=p-cen; n-=ta*(n@ta); n/=np.linalg.norm(n)+1e-9; l=np.cross(ta,n); an=(.0115 if t>.12 else .0080+.029*t)*(1-.5*max(0,(t-.7)/.3))*(.85+.3*((G_*.377)%1))*(.52 if G_>=NGU-10 else 1)
         for d_ in (-1,1): P.append(p+l*an*d_+n*.0013*(G_%3)); q_=n+l*d_*.55; N.append(q_/np.linalg.norm(q_)); U.append([d_,t]); CC.append([G_%251,*(127.5+127.5*ta)]); SS.append(np.clip((ojz-.01-p[2])/.42,0,1)); hw.append(p)
     F+=[t for i in range(PU-1) for t in ((b0+2*i,b0+2*i+2,b0+2*i+1),(b0+2*i+1,b0+2*i+2,b0+2*i+3))]
 P=np.array(P); hw=np.array(hw); ba=np.clip((1.44-hw[:,2])/.12,0,1); w=np.zeros((len(P),len(HU))); w[:,ix['cabeza']]=1-.6*ba; w[:,ix['pecho']]=.6*ba; I,K=vecinos(hw,kdd,4); dist=np.linalg.norm(hw-CD[I[:,0]],axis=1); ca=np.exp(-(dist/.045)**2)[:,None]

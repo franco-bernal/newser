@@ -37,7 +37,7 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 	let est = deFabrica();
 	try { const g = localStorage.getItem(CLAVE); if (g) est = limpia(JSON.parse(g)); } catch { /* se parte de fábrica */ }
 	const pasado: string[] = []; let ultimo = JSON.stringify(est);
-	const gesto: Record<string, number> = Object.fromEntries(GESTOS.map(([n]) => [n, 0])), vaG: Record<string, number> = { ...gesto };
+	const gesto: Record<string, number> = Object.fromEntries(GESTOS.map(([n]) => [n, 0])), vaG: Record<string, number> = { ...gesto, orgullo: 0.7 };
 	let m: Modelo | null = null, sucio = true, pose = 0, vista = 0, ronda = -1, vivo = true, cuadro = 0, parp = 2.5, parpK = 0;
 
 	// ── cámara ──
@@ -150,7 +150,7 @@ export function iniciar(zona: HTMLElement, op: { salir: () => void; prueba?: (x:
 	};
 	const ciclo = (t: number) => { if (!vivo) return; cuadro = requestAnimationFrame(ciclo); const dt = Math.min(0.05, (t - t0) / 1000 || 0.016); t0 = t; medido.push(dt); if (medido.length > 90) medido = medido.slice(-60); avanza(dt); dibuja(); };
 	encuadra("cara");
-	const URL_ = "/newser/ella.nws?v=d195009e";
+	const URL_ = "/newser/ella.nws?v=c2edf20a";
 	trae(URL_, [...BARRAS.map((b) => b[0]), ...GESTOS.map((g) => `g_${g[0]}`)]).then((o) => { if (!vivo) return; m = o; monta(o); aviso.textContent = ""; zona.dataset.listo = "1"; if (op.prueba) op.prueba({ avanza, dibuja, cam, va, est, vaG, pose: (i: number) => { pose = i; }, vista: (i: number) => { vista = i; }, m: o }); else cuadro = requestAnimationFrame(ciclo); }, (e) => { console.error(e); aviso.textContent = "No se pudo cargar el modelo. Revisa la conexión y recarga la página."; });
 	return () => { vivo = false; cancelAnimationFrame(cuadro); gl.getExtension("WEBGL_lose_context")?.loseContext(); zona.innerHTML = ""; };
 }
